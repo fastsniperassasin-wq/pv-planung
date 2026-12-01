@@ -10,10 +10,12 @@ import Kalender from "./pages/Kalender";
 import Liste from "./pages/Liste";
 import ProjektPage from "./pages/Projekt";
 import Sicherung from "./pages/Sicherung";
+import Systeme from "./pages/Systeme";
 
 const MENUE = [
   { titel: "Kalender", symbol: "📅", route: { name: "kalender" } as const },
   { titel: "Projekt-Liste", symbol: "📋", route: { name: "liste" } as const },
+  { titel: "Montagesysteme", symbol: "🔩", route: { name: "systeme" } as const },
   { titel: "Datensicherung", symbol: "💾", route: { name: "sicherung" } as const },
 ];
 
@@ -52,6 +54,8 @@ export default function App() {
       ? "PV-Projekte"
       : route.name === "sicherung"
         ? "Datensicherung"
+        : route.name === "systeme"
+          ? "Montagesysteme"
         : route.name === "projekt"
           ? "PV-Projekt"
           : "Kalender";
@@ -163,6 +167,8 @@ export default function App() {
         <Liste />
       ) : route.name === "sicherung" ? (
         <Sicherung />
+      ) : route.name === "systeme" ? (
+        <Systeme />
       ) : route.name === "projekt" ? (
         <ProjektPage id={route.id} />
       ) : (

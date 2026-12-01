@@ -42,7 +42,8 @@ describe("dachMontage", () => {
     expect(m.schienenStueck).toBe(3 * 2 * 3);
     expect(m.verbinder).toBe(2 * 2 * 3);
     // Sparren alle 0,80 m, max. 1,20 m → jeder Sparren in der Schiene
-    expect(s.haken).toHaveLength(12);
+    expect(s.haken[0]).toHaveLength(12);
+    expect(s.haken[1]).toHaveLength(12);
     expect(m.haken).toBe(12 * 2 * 3);
     expect(m.mittelklemmen).toBe(7 * 2 * 3);
     expect(m.endklemmen).toBe(4 * 3);
@@ -60,9 +61,10 @@ describe("dachMontage", () => {
   it("nimmt bei engen Sparren nur jeden zweiten", () => {
     const d = { ...dach(10, 6), montage: { sparrenAbstand: 0.6, ersterSparren: 0.3, hakenMaxAbstand: 1.2 } };
     const m = dachMontage(d, STANDARD_MONTAGE_PROJEKT);
-    const abst = m.straenge[0].haken.slice(1).map((x, i) => x - m.straenge[0].haken[i]);
+    const h0 = m.straenge[0].haken[0];
+    const abst = h0.slice(1).map((x, i) => x - h0[i]);
     expect(Math.max(...abst)).toBeLessThanOrEqual(1.2 + 1e-9);
-    expect(m.straenge[0].haken.length).toBeLessThan(10);
+    expect(h0.length).toBeLessThan(10);
   });
   it("summiert über alle Dachflächen", () => {
     const p = {

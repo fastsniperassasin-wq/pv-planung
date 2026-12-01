@@ -1,19 +1,21 @@
 import { useSyncExternalStore } from "react";
-import type { Projekt } from "../model/types";
+import type { Montagesystem, Projekt } from "../model/types";
 import { leereDachflaeche } from "../logic/dach";
 import { MATERIAL_VORLAGE } from "../data/materialVorlage";
 import * as db from "./db";
 import { STANDARD_MONTAGE_PROJEKT } from "../logic/montage";
 import { STANDARD_ELEKTRIK } from "../logic/strings";
+import { STANDARD_STATIK } from "../logic/statik";
 
 export interface AppZustand {
   geladen: boolean;
   projekte: Projekt[];
+  systeme: Montagesystem[];
   letzteExterneSicherung?: string; // ISO
   sicherungsBannerVerschobenAm?: string; // ISO-Datum
 }
 
-let zustand: AppZustand = { geladen: false, projekte: [] };
+let zustand: AppZustand = { geladen: false, projekte: [], systeme: [] };
 
 const hoerer = new Set<() => void>();
 const melde = () => {
@@ -30,15 +32,17 @@ export function useAppZustand(): AppZustand {
 }
 
 export async function ladeAlles(): Promise<void> {
-  const [projekte, letzteExterneSicherung, bannerVerschoben] =
+  const [projekte, systeme, letzteExterneSicherung, bannerVerschoben] =
     await Promise.all([
       db.alleProjekte(),
+      db.alleSysteme(),
       db.leseMeta("letzteExterneSicherung"),
       db.leseMeta("sicherungsBannerVerschobenAm"),
     ]);
   zustand = {
     geladen: true,
     projekte,
+    systeme,
     letzteExterneSicherung,
     sicherungsBannerVerschobenAm: bannerVerschoben,
   };
@@ -54,7 +58,9 @@ function abdruck(projekte: Projekt[]): string {
   return (
     projekte.length +
     "|" +
-    projekte.map((p) => p.geaendertAm).sort().join(",")
+    projekte.map((p) => p.geaendertAm).sort().join(",") +
+    "|" +
+    JSON.stringify(zustand.systeme)
   );
 }
 
@@ -68,11 +74,11 @@ function planeAutoSicherung(): void {
 
 /** Schreibt sofort eine Kopie, wenn sich seit der letzten etwas geändert hat. */
 export async function sofortAutoSicherung(): Promise<void> {
-  if (!zustand.geladen || zustand.projekte.length === 0) return;
+  if (!zustand.geladen || (zustand.projekte.length === 0 && zustand.systeme.length === 0)) return;
   const jetzt = abdruck(zustand.projekte);
   if (jetzt === letzterAbdruck) return;
   letzterAbdruck = jetzt;
-  await db.schreibeAutoSicherung(zustand.projekte);
+  await db.schreibeAutoSicherung(zustand.projekte, zustand.systeme);
 }
 
 export async function merkeExterneSicherung(): Promise<void> {
@@ -98,7 +104,7 @@ export function neueId(): string {
 export function neuesProjekt(beginnIso: string): Projekt {
   const jetzt = new Date().toISOString();
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     id: neueId(),
     angelegtAm: jetzt,
     geaendertAm: jetzt,
@@ -119,6 +125,7 @@ export function neuesProjekt(beginnIso: string): Projekt {
     })),
     montage: { ...STANDARD_MONTAGE_PROJEKT },
     elektrik: { ...STANDARD_ELEKTRIK },
+    statik: { ...STANDARD_STATIK },
   };
 }
 
@@ -166,6 +173,38 @@ export function aenderProjekt(
   melde();
   autosave(neu);
   planeAutoSicherung();
+}
+
+/* ---------- Montagesysteme ---------- */
+
+/**
+ * System speichern. Projekte, die dieses System gewählt haben, bekommen
+ * die neuen Werte gleich mit (dort liegt eine Kopie, damit PDF und
+ * Sicherung vollständig sind).
+ */
+export async function speichereSystem(s: Montagesystem): Promise<void> {
+  await db.speichereSystem(s);
+  const vorhanden = zustand.systeme.some((x) => x.id === s.id);
+  zustand = {
+    ...zustand,
+    systeme: vorhanden
+      ? zustand.systeme.map((x) => (x.id === s.id ? s : x))
+      : [...zustand.systeme, s],
+  };
+  melde();
+  for (const p of zustand.projekte) {
+    if (p.statik.system?.id === s.id) {
+      aenderProjekt(p.id, (x) => ({ ...x, statik: { ...x.statik, system: { ...s } } }));
+    }
+  }
+  planeAutoSicherung();
+}
+
+export async function loescheSystem(id: string): Promise<void> {
+  await sofortAutoSicherung();
+  await db.loescheSystem(id);
+  zustand = { ...zustand, systeme: zustand.systeme.filter((x) => x.id !== id) };
+  melde();
 }
 
 export async function loescheProjekt(id: string): Promise<void> {

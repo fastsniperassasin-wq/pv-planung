@@ -1,5 +1,6 @@
-import type { Dachflaeche, MontageDach, MontageProjekt, Projekt } from "../model/types";
+import type { Dachflaeche, MontageDach, MontageProjekt, Projekt, Statik } from "../model/types";
 import { slotInfos } from "./dach";
+import { bereichAn, bereichsMasse, dachStatik, type DachStatik } from "./statik";
 
 /**
  * Unterkonstruktion: Schienen, Dachhaken und Klemmen aus der Modulbelegung.
@@ -69,7 +70,7 @@ export interface SchienenStrang {
   x2: number; // Schienenende
   laenge: number;
   schienenY: [number, number]; // Lage der beiden Schienen (m ab Oberkante/First)
-  haken: number[]; // x-Lage der Haken (gilt für beide Schienen)
+  haken: [number[], number[]]; // x-Lage der Haken je Schiene (obere, untere)
   stueckJeSchiene: number;
   verbinderJeSchiene: number;
 }
@@ -86,6 +87,32 @@ export interface DachMontage {
   endklemmen: number;
   endkappen: number;
   warnungen: string[];
+  statik: DachStatik | null; // gesetzt, wenn ein Montagesystem gewählt ist
+  zonen: { rand: number; eckLaenge: number } | null; // Breite Rand-/Eckbereiche
+}
+
+/** Rechtecke der Rand- und Eckbereiche (für die Zeichnung). */
+export function zonenRechtecke(
+  breite: number,
+  hoehe: number,
+  z: { rand: number; eckLaenge: number },
+): { rand: [number, number, number, number][]; eck: [number, number, number, number][] } {
+  const r = Math.min(z.rand, breite / 2, hoehe / 2);
+  const el = Math.min(z.eckLaenge, breite / 2);
+  return {
+    rand: [
+      [0, 0, breite, r],
+      [0, hoehe - r, breite, r],
+      [0, r, r, hoehe - 2 * r],
+      [breite - r, r, r, hoehe - 2 * r],
+    ],
+    eck: [
+      [0, 0, el, r],
+      [breite - el, 0, el, r],
+      [0, hoehe - r, el, r],
+      [breite - el, hoehe - r, el, r],
+    ],
+  };
 }
 
 export function sparrenLagen(d: Dachflaeche): number[] {
@@ -110,19 +137,26 @@ export function hakenFuerSchiene(
   a: number,
   b: number,
   sparren: number[],
-  maxAbstand: number,
+  maxAbstand: number | ((x: number) => number),
+  kragAn?: (x: number) => number,
 ): { haken: number[]; zuWeit: boolean } {
+  const maxAn = typeof maxAbstand === "number" ? () => maxAbstand : maxAbstand;
+  const krag = kragAn ?? ((x: number) => maxAn(x) / 3);
   const imBereich = sparren.filter((s) => s >= a - 1e-9 && s <= b + 1e-9);
   if (imBereich.length === 0) return { haken: [], zuWeit: true };
-  const kragMax = maxAbstand / 3;
   const haken = [imBereich[0]];
   let zuWeit = false;
   for (;;) {
     const letzter = haken[haken.length - 1];
-    if (b - letzter <= kragMax + 1e-9) break;
+    if (b - letzter <= krag(b) + 1e-9) break;
     const weiter = imBereich.filter((s) => s > letzter + 1e-9);
     if (weiter.length === 0) break;
-    const erlaubt = weiter.filter((s) => s <= letzter + maxAbstand + 1e-9);
+    // zulässig ist der kleinste Höchstabstand der berührten Bereiche
+    const erlaubt = weiter.filter(
+      (s) =>
+        s - letzter <=
+        Math.min(maxAn(letzter), maxAn(s), maxAn((letzter + s) / 2)) + 1e-9,
+    );
     if (erlaubt.length === 0) {
       zuWeit = true; // Sparrenabstand größer als zulässiger Hakenabstand
       haken.push(weiter[0]);
@@ -133,7 +167,12 @@ export function hakenFuerSchiene(
   return { haken, zuWeit };
 }
 
-export function dachMontage(d: Dachflaeche, mp: MontageProjekt): DachMontage {
+export function dachMontage(
+  d: Dachflaeche,
+  mp: MontageProjekt,
+  statik?: Statik | null,
+): DachMontage {
+  const ds = statik?.system ? dachStatik(d, statik, statik.system) : null;
   const module = modulFlaechen(d);
   const sparren = sparrenLagen(d);
   const warnungen = new Set<string>();
@@ -155,30 +194,47 @@ export function dachMontage(d: Dachflaeche, mp: MontageProjekt): DachMontage {
       const x1 = g[0].x - mp.schienenUeberstand;
       const x2 = Math.max(...g.map((m) => m.x + m.b)) + mp.schienenUeberstand;
       const laenge = x2 - x1;
-      const { haken, zuWeit } = hakenFuerSchiene(x1, x2, sparren, d.montage.hakenMaxAbstand);
-      if (zuWeit) {
-        warnungen.add(
-          haken.length === 0
-            ? "Eine Schiene liegt zwischen zwei Sparren – Sparrenlage prüfen."
-            : "Sparrenabstand größer als der zulässige Hakenabstand – Statik/Zusatzhaken prüfen.",
-        );
-      }
-      if (haken.length > 0) {
-        const kragLinks = haken[0] - x1;
-        const kragRechts = x2 - haken[haken.length - 1];
-        if (Math.max(kragLinks, kragRechts) > d.montage.hakenMaxAbstand / 2 + 1e-9) {
+      const schienenY: [number, number] = [yMittel + h * 0.25, yMittel + h * 0.75];
+      const haken = schienenY.map((y) => {
+        const maxAn = ds
+          ? (x: number) => ds.bereiche[bereichAn(d, statik!, x, y)].maxAbstand
+          : d.montage.hakenMaxAbstand;
+        const kragAn = ds
+          ? (x: number) => ds.bereiche[bereichAn(d, statik!, x, y)].maxKragarm
+          : undefined;
+        const erg = hakenFuerSchiene(x1, x2, sparren, maxAn, kragAn);
+        if (erg.zuWeit) {
           warnungen.add(
-            "Schienenüberstand bis zum ersten/letzten Haken über halbem Hakenabstand – Feld verschieben oder Haken ergänzen.",
+            erg.haken.length === 0
+              ? "Eine Schiene liegt zwischen zwei Sparren – Sparrenlage prüfen."
+              : "Sparrenabstand größer als der zulässige Hakenabstand – Statik/Zusatzhaken prüfen.",
           );
         }
-      }
+        if (erg.haken.length > 0) {
+          const grenzeLinks = ds
+            ? ds.bereiche[bereichAn(d, statik!, x1, y)].maxKragarm
+            : d.montage.hakenMaxAbstand / 2;
+          const grenzeRechts = ds
+            ? ds.bereiche[bereichAn(d, statik!, x2, y)].maxKragarm
+            : d.montage.hakenMaxAbstand / 2;
+          if (
+            erg.haken[0] - x1 > grenzeLinks + 1e-9 ||
+            x2 - erg.haken[erg.haken.length - 1] > grenzeRechts + 1e-9
+          ) {
+            warnungen.add(
+              "Schienenüberstand bis zum ersten/letzten Haken zu groß – Feld verschieben oder Haken ergänzen.",
+            );
+          }
+        }
+        return erg.haken;
+      }) as [number[], number[]];
       const stueck = mp.schienenLaenge > 0 ? Math.ceil(laenge / mp.schienenLaenge - 1e-9) : 1;
       straenge.push({
         module: g.length,
         x1,
         x2,
         laenge,
-        schienenY: [yMittel + h * 0.25, yMittel + h * 0.75],
+        schienenY,
         haken,
         stueckJeSchiene: stueck,
         verbinderJeSchiene: Math.max(0, stueck - 1),
@@ -192,14 +248,16 @@ export function dachMontage(d: Dachflaeche, mp: MontageProjekt): DachMontage {
     straenge,
     sparren,
     module: module.length,
-    haken: summe((s) => s.haken.length * 2),
+    haken: summe((s) => s.haken[0].length + s.haken[1].length),
     schienenStueck: summe((s) => s.stueckJeSchiene * 2),
     schienenMeter: summe((s) => s.laenge * 2),
     verbinder: summe((s) => s.verbinderJeSchiene * 2),
     mittelklemmen: summe((s) => (s.module - 1) * 2),
     endklemmen: summe(() => 2 * 2),
     endkappen: summe(() => 2 * 2),
-    warnungen: [...warnungen],
+    warnungen: [...(ds?.warnungen ?? []), ...warnungen],
+    statik: ds,
+    zonen: ds && statik ? bereichsMasse(d, statik) : null,
   };
 }
 
@@ -216,8 +274,10 @@ export interface ProjektMontage {
   endkappen: number;
 }
 
-export function projektMontage(p: Pick<Projekt, "dachflaechen" | "montage">): ProjektMontage {
-  const dach = p.dachflaechen.map((d) => ({ d, m: dachMontage(d, p.montage) }));
+export function projektMontage(
+  p: Pick<Projekt, "dachflaechen" | "montage"> & { statik?: Statik },
+): ProjektMontage {
+  const dach = p.dachflaechen.map((d) => ({ d, m: dachMontage(d, p.montage, p.statik) }));
   const summe = (f: (m: DachMontage) => number) =>
     dach.reduce((acc, x) => acc + f(x.m), 0);
   const haken = summe((m) => m.haken);
@@ -225,7 +285,7 @@ export function projektMontage(p: Pick<Projekt, "dachflaechen" | "montage">): Pr
     dach,
     module: summe((m) => m.module),
     haken,
-    schrauben: haken * 2,
+    schrauben: haken * (p.statik?.system?.schraubenJeHaken ?? 2),
     schienenStueck: summe((m) => m.schienenStueck),
     schienenMeter: summe((m) => m.schienenMeter),
     verbinder: summe((m) => m.verbinder),

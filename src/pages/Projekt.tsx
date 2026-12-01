@@ -22,6 +22,7 @@ import { formatZahl } from "../logic/zahlen";
 import { projektMontage } from "../logic/montage";
 import { strangBelegung, stringPlan } from "../logic/strings";
 import PdfKnoepfe from "../ui/PdfKnoepfe";
+import StatikKarte from "../ui/StatikKarte";
 import { MaterialBerechnungKarte, MontageKarte, StringPlanung } from "../ui/Planung";
 
 export default function ProjektPage(props: { id: string }) {
@@ -162,6 +163,22 @@ export default function ProjektPage(props: { id: string }) {
           />
         </Feld>
       </section>
+
+      {/* ---------- Statik ---------- */}
+      <StatikKarte
+        p={p}
+        montage={montage}
+        aufAenderung={(teil, schienenLaenge) =>
+          setze((x) => ({
+            ...x,
+            statik: { ...x.statik, ...teil },
+            montage:
+              schienenLaenge !== undefined
+                ? { ...x.montage, schienenLaenge }
+                : x.montage,
+          }))
+        }
+      />
 
       {/* ---------- Dachflächenplaner ---------- */}
       <section className="flex flex-col gap-3">

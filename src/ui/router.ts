@@ -4,12 +4,14 @@ export type Route =
   | { name: "kalender" }
   | { name: "liste" }
   | { name: "sicherung" }
+  | { name: "systeme" }
   | { name: "projekt"; id: string };
 
 function parse(hash: string): Route {
   const teile = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   if (teile[0] === "liste") return { name: "liste" };
   if (teile[0] === "sicherung") return { name: "sicherung" };
+  if (teile[0] === "systeme") return { name: "systeme" };
   if (teile[0] === "p" && teile[1]) return { name: "projekt", id: teile[1] };
   return { name: "kalender" };
 }
@@ -42,6 +44,9 @@ export function geheZu(route: Route): void {
       break;
     case "sicherung":
       window.location.hash = "#/sicherung";
+      break;
+    case "systeme":
+      window.location.hash = "#/systeme";
       break;
     case "projekt":
       window.location.hash = `#/p/${route.id}`;

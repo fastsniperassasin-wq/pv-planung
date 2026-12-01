@@ -78,8 +78,39 @@ export interface MaterialPosten {
   erledigt: boolean;
 }
 
+/** Montagesystem eines Herstellers (Bemessungswerte aus Datenblatt/Typenstatik). */
+export interface Montagesystem {
+  id: string;
+  hersteller: string;
+  name: string; // System / Produktlinie
+  hakenName: string;
+  hakenDruck: number; // kN Bemessungswert Tragfähigkeit Druck je Haken (R_d)
+  hakenSog: number; // kN Bemessungswert Tragfähigkeit Sog je Haken (R_d)
+  schieneName: string;
+  schieneMoment: number; // kNm Bemessungswert Biegemoment der Schiene (M_Rd)
+  schienenLaenge: number; // m Lieferlänge
+  maxHakenabstand: number; // m Systemgrenze laut Hersteller
+  maxKragarm: number; // m max. Schienenüberstand über den letzten Haken
+  schraubenJeHaken: number;
+  notiz: string;
+}
+
+export type Schneelastzone = "1" | "1a" | "2" | "2a" | "3";
+export type Windzone = 1 | 2 | 3 | 4;
+
+/** Standort- und Gebäudedaten für die Lastannahmen. */
+export interface Statik {
+  system: Montagesystem | null; // Kopie des gewählten Systems (null = Hakenabstand von Hand)
+  schneelastzone: Schneelastzone;
+  hoeheNN: number; // m über NN
+  windzone: Windzone;
+  kueste: boolean; // Küstennähe / Inseln
+  gebaeudeHoehe: number; // m Firsthöhe über Gelände
+  eigengewicht: number; // kN/m² Module + Unterkonstruktion
+}
+
 export interface Projekt {
-  schemaVersion: 3;
+  schemaVersion: 4;
   id: string;
   angelegtAm: string; // ISO
   geaendertAm: string; // ISO
@@ -98,9 +129,10 @@ export interface Projekt {
   material: MaterialPosten[];
   montage: MontageProjekt;
   elektrik: Elektrik;
+  statik: Statik;
 }
 
-export const AKTUELLE_SCHEMA_VERSION = 3 as const;
+export const AKTUELLE_SCHEMA_VERSION = 4 as const;
 
 export const STATUS_TEXT: Record<ProjektStatus, string> = {
   geplant: "Geplant",

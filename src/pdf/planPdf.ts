@@ -8,6 +8,7 @@ import { materialBerechnung } from "../logic/materialBerechnung";
 import { formatZahl } from "../logic/zahlen";
 import { formatZeitraum } from "../logic/kalender";
 import { dachSvg } from "./dachSvg";
+import { BEREICH_TEXT, type Bereich } from "../logic/statik";
 
 const DUNKEL = "#1c2433";
 const DEZENT = "#5b6474";
@@ -99,6 +100,23 @@ export function planDokument(p: Projekt, erstelltAm = new Date()): TDocumentDefi
     ),
   );
 
+  // ---------- Standort / Statik ----------
+  const st = p.statik;
+  if (st.system) {
+    const sys = st.system;
+    inhalt.push({
+      text: [
+        { text: "Statik: ", bold: true },
+        `${[sys.hersteller, sys.name].filter(Boolean).join(" ")} (Haken R_d ${m(sys.hakenDruck)} kN Druck / ${m(sys.hakenSog)} kN Sog, ` +
+          `Schiene M_Rd ${m(sys.schieneMoment)} kNm, max. ${m(sys.maxHakenabstand)} m) · ` +
+          `Schneelastzone ${st.schneelastzone}, ${formatZahl(st.hoeheNN, 0)} m ü. NN · Windzone ${st.windzone} ` +
+          `${st.kueste ? "Küste" : "Binnenland"} · Gebäudehöhe ${m(st.gebaeudeHoehe)} m · Eigengewicht ${m(st.eigengewicht)} kN/m²`,
+      ],
+      fontSize: 8.5,
+      margin: [0, 0, 0, 4],
+    });
+  }
+
   // ---------- Dachflächen ----------
   montage.dach.forEach(({ d, m: dm }, i) => {
     const straenge = plan.daecher.find((x) => x.dachId === d.id)?.straenge ?? [];
@@ -130,7 +148,9 @@ export function planDokument(p: Projekt, erstelltAm = new Date()): TDocumentDefi
           {
             width: "*",
             stack: [
-              { text: "Montageplan: Haken orange, Schienen grau, Sparren gestrichelt", fontSize: 8, color: DEZENT, margin: [0, 0, 0, 2] },
+              { text: dm.zonen
+                  ? "Montageplan: Haken orange, Schienen grau, Sparren gestrichelt, Rand/Eck rot"
+                  : "Montageplan: Haken orange, Schienen grau, Sparren gestrichelt", fontSize: 8, color: DEZENT, margin: [0, 0, 0, 2] },
               { svg: svgMontage, fit: [255, 200] },
             ],
           },
@@ -149,22 +169,52 @@ export function planDokument(p: Projekt, erstelltAm = new Date()): TDocumentDefi
     block.push({
       text:
         `Sparren alle ${m(d.montage.sparrenAbstand)} m (1. Sparren ${m(d.montage.ersterSparren)} m ab linkem Rand), ` +
-        `max. Hakenabstand ${m(d.montage.hakenMaxAbstand)} m · ${dm.haken} Dachhaken · ` +
+        (dm.statik
+          ? ""
+          : `max. Hakenabstand ${m(d.montage.hakenMaxAbstand)} m · `) +
+        `${dm.haken} Dachhaken · ` +
         `${dm.schienenStueck} Schienen à ${m(p.montage.schienenLaenge)} m`,
       fontSize: 8.5,
       margin: [0, 0, 0, 4],
     });
+    if (dm.statik) {
+      const ds = dm.statik;
+      block.push({
+        text:
+          `Lastannahmen: Neigung ${formatZahl(ds.neigung, 0)}°, s_k ${m(ds.sk)} kN/m², Schnee auf Dach ${m(ds.s)} kN/m², ` +
+          `q_p ${m(ds.qp)} kN/m², Lastbreite je Schiene ${m(ds.einzugsbreite)} m` +
+          (dm.zonen ? `, Randbereich ${m(dm.zonen.rand)} m, Eckbereich ${m(dm.zonen.eckLaenge)} m lang` : ""),
+        fontSize: 8,
+        color: DEZENT,
+        margin: [0, 0, 0, 2],
+      });
+      block.push(
+        tabelle(
+          ["Bereich", "Druck (kN/m²)", "Sog (kN/m²)", "Hakenabstand max.", "Maßgebend"],
+          (["innen", "rand", "eck"] as Bereich[]).map((b) => [
+            BEREICH_TEXT[b],
+            m(ds.bereiche[b].druck),
+            m(ds.bereiche[b].sog),
+            { text: `${m(ds.bereiche[b].maxAbstand)} m`, bold: true },
+            ds.bereiche[b].massgebend,
+          ]),
+          ["*", "auto", "auto", "auto", "*"],
+        ),
+      );
+    }
     if (dm.straenge.length > 0) {
       block.push(
         tabelle(
-          ["Paar", "Module", "Schiene von–bis (ab li. Rand)", "Höhe ab Traufe", "Haken bei (m ab li. Rand)"],
-          dm.straenge.map((st, j) => [
-            String(j + 1),
-            String(st.module),
-            `${m(st.x1)}–${m(st.x2)} m (${m(st.laenge)} m)`,
-            `${m((d.hoehe ?? 0) - st.schienenY[1])} / ${m((d.hoehe ?? 0) - st.schienenY[0])} m`,
-            st.haken.map((h) => m(h)).join(" · "),
-          ]),
+          ["Paar", "Module", "Schiene von–bis (ab li. Rand)", "Schiene ab Traufe", "Haken bei (m ab li. Rand)"],
+          dm.straenge.flatMap((st, j) =>
+            ([0, 1] as const).map((k) => [
+              k === 0 ? String(j + 1) : "",
+              k === 0 ? String(st.module) : "",
+              k === 0 ? `${m(st.x1)}–${m(st.x2)} m (${m(st.laenge)} m)` : "",
+              `${k === 0 ? "oben" : "unten"} ${m((d.hoehe ?? 0) - st.schienenY[k])} m`,
+              st.haken[k].map((h) => m(h)).join(" · "),
+            ]),
+          ),
           ["auto", "auto", "auto", "auto", "*"],
         ),
       );

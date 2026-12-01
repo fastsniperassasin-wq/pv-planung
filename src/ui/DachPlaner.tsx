@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type { Dachflaeche } from "../model/types";
 import { aktiveModule, kwp, slotInfos } from "../logic/dach";
 import { formatZahl } from "../logic/zahlen";
-import type { DachMontage } from "../logic/montage";
+import { zonenRechtecke, type DachMontage } from "../logic/montage";
 import { STRANG_FARBEN } from "../logic/strings";
 
 export type Ansicht = "belegung" | "montage" | "strings";
@@ -285,6 +285,21 @@ export default function DachPlaner(props: {
         {/* Montageplan: Sparren, Schienen, Dachhaken */}
         {ansicht === "montage" ? (
           <g style={{ pointerEvents: "none" }}>
+            {montage.zonen
+              ? (() => {
+                  const zr = zonenRechtecke(breite, hoehe, montage.zonen);
+                  return (
+                    <>
+                      {zr.rand.map(([x, y, w, h], i) => (
+                        <rect key={`r${i}`} x={x} y={y} width={w} height={h} fill="rgba(220,38,38,0.18)" />
+                      ))}
+                      {zr.eck.map(([x, y, w, h], i) => (
+                        <rect key={`e${i}`} x={x} y={y} width={w} height={h} fill="rgba(220,38,38,0.3)" />
+                      ))}
+                    </>
+                  );
+                })()
+              : null}
             {montage.sparren.map((x) => (
               <line
                 key={`sp${x}`}
@@ -301,7 +316,7 @@ export default function DachPlaner(props: {
               st.schienenY.map((y, j) => (
                 <g key={`sch${i}-${j}`}>
                   <line x1={st.x1} y1={y} x2={st.x2} y2={y} stroke="#e5e7eb" strokeWidth={0.06} />
-                  {st.haken.map((hx) => (
+                  {st.haken[j].map((hx) => (
                     <rect
                       key={hx}
                       x={hx - 0.06}
@@ -351,6 +366,7 @@ export default function DachPlaner(props: {
             <>
               <span className="text-[#b45309]">■</span> {montage.haken} Dachhaken ·
               ━ Schiene · ┆ Sparren
+              {montage.zonen ? <> · <span className="text-fehler">▨</span> Rand/Eck</> : null}
             </>
           ) : (
             <>Farben = Stränge (S1, S2 …), Verschaltung in Schlangenlinie</>

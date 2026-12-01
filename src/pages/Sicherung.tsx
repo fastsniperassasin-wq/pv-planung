@@ -132,6 +132,7 @@ export default function Sicherung() {
                     .then(async (s) => {
                       if (!s) throw new Error("Kopie nicht gefunden");
                       await db.ersetzeAlles(s.projekte.map(db.migriere));
+                      if (s.systeme) await db.ersetzeSysteme(s.systeme);
                       await ladeAlles();
                       setMeldung("Stand wiederhergestellt ✓");
                     })

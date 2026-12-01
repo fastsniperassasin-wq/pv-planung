@@ -1,0 +1,143 @@
+import { useState } from "react";
+import type { Montagesystem } from "../model/types";
+import { loescheSystem, neueId, speichereSystem, useAppZustand } from "../store/store";
+import { beispielSystem, leeresSystem } from "../logic/statik";
+import { formatZahl } from "../logic/zahlen";
+import { Feld, GrosserKnopf, ZahlEingabe, eingabeKlasse } from "../ui/bausteine";
+
+function SystemFormular(props: { s: Montagesystem }) {
+  const { s } = props;
+  const setze = (teil: Partial<Montagesystem>) => void speichereSystem({ ...s, ...teil });
+  const text = (feld: "hersteller" | "name" | "hakenName" | "schieneName", label: string, platzhalter: string) => (
+    <Feld label={label}>
+      <input
+        className={eingabeKlasse + " px-2 py-2 text-[16px] min-h-11"}
+        value={s[feld]}
+        placeholder={platzhalter}
+        onChange={(e) => setze({ [feld]: e.target.value })}
+      />
+    </Feld>
+  );
+  const zahl = (
+    feld: "hakenDruck" | "hakenSog" | "schieneMoment" | "schienenLaenge" | "maxHakenabstand" | "maxKragarm" | "schraubenJeHaken",
+    label: string,
+    suffix: string,
+    standard: number,
+  ) => (
+    <Feld label={label}>
+      <ZahlEingabe klein wert={s[feld]} suffix={suffix} aufAenderung={(n) => setze({ [feld]: n ?? standard })} />
+    </Feld>
+  );
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="grid grid-cols-2 gap-2">
+        {text("hersteller", "Hersteller", "z. B. Firma XY")}
+        {text("name", "System", "z. B. Schienensystem Ziegel")}
+      </div>
+      <div className="mt-1 text-[13px] font-bold uppercase text-dezent">Dachhaken</div>
+      {text("hakenName", "Bezeichnung Haken", "z. B. Dachhaken Ziegel verstellbar")}
+      <div className="grid grid-cols-3 gap-2">
+        {zahl("hakenDruck", "Trag-fähigkeit Druck", "kN", 1.8)}
+        {zahl("hakenSog", "Trag-fähigkeit Sog", "kN", 3)}
+        {zahl("schraubenJeHaken", "Schrauben je Haken", "", 2)}
+      </div>
+      <div className="mt-1 text-[13px] font-bold uppercase text-dezent">Schiene</div>
+      {text("schieneName", "Bezeichnung Schiene", "z. B. Montageschiene 40 mm")}
+      <div className="grid grid-cols-2 gap-2">
+        {zahl("schieneMoment", "Biegemoment M_Rd", "kNm", 0.9)}
+        {zahl("schienenLaenge", "Lieferlänge", "m", 4.2)}
+        {zahl("maxHakenabstand", "Max. Haken-abstand (System)", "m", 2)}
+        {zahl("maxKragarm", "Max. Überstand am Ende", "m", 0.5)}
+      </div>
+      <Feld label="Notiz">
+        <textarea
+          className="min-h-16 w-full rounded-lg border-2 border-linie bg-flaeche px-3 py-2 text-[15px] focus:border-akzent focus:outline-none"
+          value={s.notiz}
+          placeholder="z. B. Quelle der Werte, Datenblatt-Stand, Lieferant"
+          onChange={(e) => setze({ notiz: e.target.value })}
+        />
+      </Feld>
+      <p className="text-[12px] text-dezent">
+        Alle Tragfähigkeiten als <b>Bemessungswerte</b> (R_d, bereits durch
+        den Sicherheitsbeiwert geteilt) aus Datenblatt oder Typenstatik des
+        Herstellers eintragen. Gibt der Hersteller nur charakteristische
+        Werte (R_k) an: durch 1,1 bis 1,5 teilen – je nach Angabe im
+        Datenblatt.
+      </p>
+      <button
+        type="button"
+        className="min-h-11 self-start rounded-lg border-2 border-fehler px-3 text-[14px] font-bold text-fehler"
+        onClick={() => {
+          if (window.confirm(`Montagesystem „${s.name || "ohne Namen"}“ löschen? Projekte behalten ihre Kopie der Werte.`))
+            void loescheSystem(s.id);
+        }}
+      >
+        System löschen
+      </button>
+    </div>
+  );
+}
+
+export default function Systeme() {
+  const { systeme, projekte } = useAppZustand();
+  const [offen, setOffen] = useState<string | null>(null);
+
+  async function neu(beispiel: boolean) {
+    const s = beispiel ? beispielSystem(neueId()) : leeresSystem(neueId());
+    await speichereSystem(s);
+    setOffen(s.id);
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-[14px] text-dezent">
+        Hier die Daten der Montagesysteme hinterlegen. Im Projekt unter
+        „Statik &amp; Lasten“ wählen Sie dann das System aus – die App
+        rechnet daraus mit Schnee- und Windlast den zulässigen Hakenabstand
+        je Dachbereich.
+      </p>
+      {systeme.length === 0 ? (
+        <p className="rounded-lg bg-grund p-3 text-[14px] text-dezent">
+          Noch kein Montagesystem angelegt.
+        </p>
+      ) : null}
+      {systeme.map((s) => {
+        const genutzt = projekte.filter((p) => p.statik.system?.id === s.id).length;
+        return (
+          <div key={s.id} className="rounded-xl border-2 border-linie bg-flaeche p-3">
+            <button
+              type="button"
+              className="w-full text-left"
+              aria-expanded={offen === s.id}
+              onClick={() => setOffen(offen === s.id ? null : s.id)}
+            >
+              <div className="text-[16px] font-bold">
+                {offen === s.id ? "▴ " : "▸ "}
+                {[s.hersteller, s.name].filter(Boolean).join(" · ") || "Neues System"}
+              </div>
+              <div className="text-[13px] text-dezent">
+                Haken {formatZahl(s.hakenDruck)} / {formatZahl(s.hakenSog)} kN · Schiene{" "}
+                {formatZahl(s.schieneMoment)} kNm · max. {formatZahl(s.maxHakenabstand)} m
+                {genutzt ? ` · in ${genutzt} Projekt${genutzt === 1 ? "" : "en"}` : ""}
+              </div>
+            </button>
+            {offen === s.id ? (
+              <div className="mt-3 border-t-2 border-linie pt-3">
+                <SystemFormular s={s} />
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+      <GrosserKnopf aufKlick={() => void neu(false)}>+ Neues Montagesystem</GrosserKnopf>
+      <GrosserKnopf art="sekundaer" aufKlick={() => void neu(true)}>
+        + Beispielsystem (zum Ausprobieren)
+      </GrosserKnopf>
+      <p className="text-[12px] text-dezent">
+        Die Werte des Beispielsystems sind nur Platzhalter – vor dem Einsatz
+        auf der Baustelle durch die Herstellerangaben ersetzen.
+      </p>
+    </div>
+  );
+}

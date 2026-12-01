@@ -62,14 +62,24 @@ export function MontageKarte(props: {
                 aufAenderung={(n) => props.aufAenderung({ ersterSparren: n ?? 0 })}
               />
             </Feld>
-            <Feld label="Max. Haken-abstand">
-              <ZahlEingabe
-                klein
-                wert={d.montage.hakenMaxAbstand}
-                suffix="m"
-                aufAenderung={(n) => props.aufAenderung({ hakenMaxAbstand: n ?? 1.2 })}
-              />
-            </Feld>
+            {montage.statik ? (
+              <div className="rounded-lg border-2 border-akzent bg-akzent-hell p-1.5 text-[12px] text-akzent">
+                <b>Hakenabstand aus Statik</b>
+                <br />
+                Innen {m(montage.statik.bereiche.innen.maxAbstand)} · Rand{" "}
+                {m(montage.statik.bereiche.rand.maxAbstand)} · Eck{" "}
+                {m(montage.statik.bereiche.eck.maxAbstand)} m
+              </div>
+            ) : (
+              <Feld label="Max. Haken-abstand">
+                <ZahlEingabe
+                  klein
+                  wert={d.montage.hakenMaxAbstand}
+                  suffix="m"
+                  aufAenderung={(n) => props.aufAenderung({ hakenMaxAbstand: n ?? 1.2 })}
+                />
+              </Feld>
+            )}
           </div>
           <p className="text-[12px] text-dezent">
             Sparrenachse ab linkem Dachrand (Ortgang) messen. Den max.
@@ -114,14 +124,14 @@ export function MontageKarte(props: {
                     Schienen von {m(st.x1)} bis {m(st.x2)} m ab linkem Rand (
                     {m(st.laenge)} m)
                   </div>
-                  <div>
-                    Höhe ab Traufe: {m(hoehe - st.schienenY[1])} m und{" "}
-                    {m(hoehe - st.schienenY[0])} m
-                  </div>
-                  <div>
-                    Haken ({st.haken.length} je Schiene) bei:{" "}
-                    {st.haken.map((h) => m(h)).join(" · ")} m
-                  </div>
+                  {([0, 1] as const).map((k) => (
+                    <div key={k} className="mt-1">
+                      <b>{k === 0 ? "Obere" : "Untere"} Schiene</b>{" "}
+                      {m(hoehe - st.schienenY[k])} m ab Traufe –{" "}
+                      {st.haken[k].length} Haken bei:{" "}
+                      {st.haken[k].map((h) => m(h)).join(" · ")} m
+                    </div>
+                  ))}
                 </li>
               ))}
             </ol>

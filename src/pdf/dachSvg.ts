@@ -1,6 +1,6 @@
 import type { Dachflaeche } from "../model/types";
 import { slotInfos } from "../logic/dach";
-import type { DachMontage } from "../logic/montage";
+import { zonenRechtecke, type DachMontage } from "../logic/montage";
 import { STRANG_FARBEN } from "../logic/strings";
 
 const z = (n: number) => Math.round(n * 1000) / 1000;
@@ -63,22 +63,31 @@ export function dachSvg(
   }
 
   if (modus === "montage") {
+    if (montage.zonen) {
+      const zr = zonenRechtecke(B, H, montage.zonen);
+      for (const [x, y, w, h] of zr.rand) {
+        teile.push(`<rect x="${z(x)}" y="${z(y)}" width="${z(w)}" height="${z(h)}" fill="#dc2626" fill-opacity="0.15"/>`);
+      }
+      for (const [x, y, w, h] of zr.eck) {
+        teile.push(`<rect x="${z(x)}" y="${z(y)}" width="${z(w)}" height="${z(h)}" fill="#dc2626" fill-opacity="0.25"/>`);
+      }
+    }
     for (const x of montage.sparren) {
       teile.push(
         `<line x1="${z(x)}" y1="0" x2="${z(x)}" y2="${z(H)}" stroke="#a0522d" stroke-width="0.02" stroke-dasharray="0.1 0.08"/>`,
       );
     }
     for (const st of montage.straenge) {
-      for (const y of st.schienenY) {
+      st.schienenY.forEach((y, j) => {
         teile.push(
           `<line x1="${z(st.x1)}" y1="${z(y)}" x2="${z(st.x2)}" y2="${z(y)}" stroke="#4b5563" stroke-width="0.05"/>`,
         );
-        for (const hx of st.haken) {
+        for (const hx of st.haken[j]) {
           teile.push(
             `<rect x="${z(hx - 0.07)}" y="${z(y - 0.07)}" width="0.14" height="0.14" fill="#f59e0b" stroke="#1c2433" stroke-width="0.02"/>`,
           );
         }
-      }
+      });
     }
   }
 

@@ -1,4 +1,4 @@
-import type { Projekt } from "../model/types";
+import type { Montagesystem, Projekt } from "../model/types";
 import * as db from "../store/db";
 import { merkeExterneSicherung } from "../store/store";
 
@@ -7,6 +7,7 @@ interface SicherungsDatei {
   app: "pv-planung";
   exportiertAm: string;
   projekte: Projekt[];
+  systeme?: Montagesystem[];
 }
 
 export async function datenExportieren(): Promise<void> {
@@ -15,6 +16,7 @@ export async function datenExportieren(): Promise<void> {
     app: "pv-planung",
     exportiertAm: new Date().toISOString(),
     projekte: await db.alleProjekte(),
+    systeme: await db.alleSysteme(),
   };
   const blob = new Blob([JSON.stringify(daten)], { type: "application/json" });
   const name = `pv-sicherung-${daten.exportiertAm.slice(0, 10)}.json`;
@@ -45,4 +47,5 @@ export async function datenImportieren(datei: File): Promise<void> {
     throw new Error("Keine gültige Sicherungsdatei.");
   }
   await db.ersetzeAlles(daten.projekte.map(db.migriere));
+  if (Array.isArray(daten.systeme)) await db.ersetzeSysteme(daten.systeme);
 }

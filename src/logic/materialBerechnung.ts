@@ -14,6 +14,7 @@ export function materialBerechnung(p: Projekt): BerechnetePosition[] {
   const m = projektMontage(p);
   const s = stringPlan(p);
   const e = p.elektrik;
+  const sys = p.statik?.system ?? null;
   if (m.module === 0) return [];
   const liste: BerechnetePosition[] = [
     { text: "PV-Module", menge: `${m.module} Stk.` },
@@ -22,16 +23,16 @@ export function materialBerechnung(p: Projekt): BerechnetePosition[] {
       menge: `${e.wrAnzahl} Stk.`,
       hinweis: e.wrName || `${formatZahl(e.wrLeistungKw)} kW, ${e.wrMpptAnzahl} MPPT`,
     },
-    { text: "Dachhaken", menge: `${m.haken} Stk.` },
+    { text: "Dachhaken", menge: `${m.haken} Stk.`, hinweis: sys?.hakenName || undefined },
     {
       text: "Holzschrauben für Dachhaken",
       menge: `${m.schrauben} Stk.`,
-      hinweis: "2 je Haken",
+      hinweis: `${sys?.schraubenJeHaken ?? 2} je Haken`,
     },
     {
       text: "Montageschienen",
       menge: `${m.schienenStueck} × ${formatZahl(p.montage.schienenLaenge)} m`,
-      hinweis: `${formatZahl(m.schienenMeter, 1)} m Schiene verbaut`,
+      hinweis: `${sys?.schieneName ? sys.schieneName + ", " : ""}${formatZahl(m.schienenMeter, 1)} m Schiene verbaut`,
     },
     { text: "Schienenverbinder", menge: `${m.verbinder} Stk.` },
     { text: "Mittelklemmen", menge: `${m.mittelklemmen} Stk.` },

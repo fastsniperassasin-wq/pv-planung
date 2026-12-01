@@ -1,13 +1,15 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
-import type { Projekt } from "../model/types";
+import type { Montagesystem, Projekt } from "../model/types";
 import { AKTUELLE_SCHEMA_VERSION } from "../model/types";
 import { STANDARD_MONTAGE_DACH, STANDARD_MONTAGE_PROJEKT } from "../logic/montage";
 import { STANDARD_ELEKTRIK } from "../logic/strings";
+import { STANDARD_STATIK } from "../logic/statik";
 
 interface PvDb extends DBSchema {
   projekte: { key: string; value: Projekt };
   autosicherungen: { key: number; value: AutoSicherung };
   meta: { key: string; value: string };
+  systeme: { key: string; value: Montagesystem };
 }
 
 /** Automatische, rotierende Sicherungskopie (nur auf diesem Gerät). */
@@ -15,6 +17,7 @@ export interface AutoSicherung {
   id: number; // Zeitstempel
   erstelltAm: string; // ISO
   projekte: Projekt[];
+  systeme?: Montagesystem[];
 }
 
 const MAX_AUTOSICHERUNGEN = 5;
@@ -22,7 +25,7 @@ const MAX_AUTOSICHERUNGEN = 5;
 let dbPromise: Promise<IDBPDatabase<PvDb>> | null = null;
 
 function db(): Promise<IDBPDatabase<PvDb>> {
-  dbPromise ??= openDB<PvDb>("pv-planung-app", 2, {
+  dbPromise ??= openDB<PvDb>("pv-planung-app", 3, {
     upgrade(d) {
       if (!d.objectStoreNames.contains("projekte")) {
         d.createObjectStore("projekte", { keyPath: "id" });
@@ -32,6 +35,9 @@ function db(): Promise<IDBPDatabase<PvDb>> {
       }
       if (!d.objectStoreNames.contains("meta")) {
         d.createObjectStore("meta");
+      }
+      if (!d.objectStoreNames.contains("systeme")) {
+        d.createObjectStore("systeme", { keyPath: "id" });
       }
     },
   });
@@ -70,6 +76,10 @@ export function migriere(p: Projekt): Projekt {
       elektrik: x.elektrik ?? { ...STANDARD_ELEKTRIK },
     };
   }
+  if (x.schemaVersion === 3) {
+    // Version 4: Statik (Standort, Montagesystem)
+    x = { ...x, schemaVersion: 4, statik: x.statik ?? { ...STANDARD_STATIK } };
+  }
   if (x.schemaVersion !== AKTUELLE_SCHEMA_VERSION) {
     throw new Error(`Unbekannte Schema-Version ${String(x.schemaVersion)}`);
   }
@@ -97,15 +107,44 @@ export async function ersetzeAlles(projekte: Projekt[]): Promise<void> {
   await tx.done;
 }
 
+/* ---------- Montagesysteme ---------- */
+
+export async function alleSysteme(): Promise<Montagesystem[]> {
+  const alle = await (await db()).getAll("systeme");
+  return alle.sort((a, b) =>
+    `${a.hersteller} ${a.name}`.localeCompare(`${b.hersteller} ${b.name}`, "de"),
+  );
+}
+
+export async function speichereSystem(s: Montagesystem): Promise<void> {
+  await (await db()).put("systeme", s);
+}
+
+export async function loescheSystem(id: string): Promise<void> {
+  await (await db()).delete("systeme", id);
+}
+
+export async function ersetzeSysteme(systeme: Montagesystem[]): Promise<void> {
+  const d = await db();
+  const tx = d.transaction("systeme", "readwrite");
+  await tx.objectStore("systeme").clear();
+  for (const s of systeme) await tx.objectStore("systeme").put(s);
+  await tx.done;
+}
+
 /* ---------- Automatische Sicherungskopien (rotierend) ---------- */
 
-export async function schreibeAutoSicherung(projekte: Projekt[]): Promise<void> {
+export async function schreibeAutoSicherung(
+  projekte: Projekt[],
+  systeme: Montagesystem[],
+): Promise<void> {
   const d = await db();
   const jetzt = Date.now();
   await d.put("autosicherungen", {
     id: jetzt,
     erstelltAm: new Date(jetzt).toISOString(),
     projekte,
+    systeme,
   });
   // Nur die neuesten behalten – keine Dateiflut
   const keys = (await d.getAllKeys("autosicherungen")).sort((a, b) => b - a);
