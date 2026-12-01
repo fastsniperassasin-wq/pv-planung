@@ -86,6 +86,7 @@ export interface Montagesystem {
   hakenName: string;
   hakenDruck: number; // kN Bemessungswert Tragfähigkeit Druck je Haken (R_d)
   hakenSog: number; // kN Bemessungswert Tragfähigkeit Sog je Haken (R_d)
+  hakenSchub?: number; // kN Bemessungswert Schub (parallel zur Dachfläche); 0/leer = nicht geprüft
   schieneName: string;
   schieneMoment: number; // kNm Bemessungswert Biegemoment der Schiene (M_Rd)
   schienenLaenge: number; // m Lieferlänge

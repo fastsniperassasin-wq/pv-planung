@@ -80,3 +80,22 @@ describe("Hakenabstand aus Statik", () => {
     }
   });
 });
+
+describe("K2-Vorlagen", () => {
+  it("rechnet mit ETA-Werten und Schub-Nachweis", async () => {
+    const { SYSTEM_VORLAGEN } = await import("../data/systemVorlagen");
+    const k2 = { ...SYSTEM_VORLAGEN[0], id: "k2" };
+    // ETA-16/0709: F_Rk Druck 1,65 → 1,5; Zug 1,50·0,9/1,3 ≈ 1,04 (abgerundet 1,03)
+    expect(k2.hakenDruck).toBeCloseTo(1.65 / 1.1, 2);
+    expect(k2.hakenSog).toBeLessThanOrEqual((1.5 * 0.9) / 1.3);
+    const st = { ...STANDARD_STATIK, system: k2 };
+    const s = dachStatik(dach(), st, k2);
+    // Schub hangabwärts bei 35° > 0, Druck + Schub begrenzt den Abstand
+    expect(s.bereiche.innen.schub).toBeGreaterThan(0.3);
+    expect(s.bereiche.innen.massgebend).toBe("Haken Druck + Schub (Schnee)");
+    const ohneSchub = dachStatik(dach(), st, { ...k2, hakenSchub: 0 });
+    expect(s.bereiche.innen.maxAbstand).toBeLessThan(ohneSchub.bereiche.innen.maxAbstand);
+    console.log("K2 SR50+3S Zone2/W2/35°:", s.bereiche.innen.maxAbstand, s.bereiche.rand.maxAbstand, s.bereiche.eck.maxAbstand,
+      "Haken:", dachMontage(dach(), STANDARD_MONTAGE_PROJEKT, st).haken);
+  });
+});

@@ -137,6 +137,7 @@ export default function StatikKarte(props: {
                       <th className="py-1">Bereich</th>
                       <th>Druck</th>
                       <th>Sog</th>
+                      <th>Schub</th>
                       <th>Haken alle</th>
                     </tr>
                   </thead>
@@ -148,6 +149,7 @@ export default function StatikKarte(props: {
                           <td className="py-1">{BEREICH_TEXT[b]}</td>
                           <td>{k(e.druck)}</td>
                           <td>{k(e.sog)}</td>
+                          <td>{k(e.schub)}</td>
                           <td>
                             <b>max. {k(e.maxAbstand)} m</b>
                             <span className="block text-[11px] text-dezent">{e.massgebend}</span>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Montagesystem } from "../model/types";
 import { loescheSystem, neueId, speichereSystem, useAppZustand } from "../store/store";
 import { beispielSystem, leeresSystem } from "../logic/statik";
+import { SYSTEM_VORLAGEN } from "../data/systemVorlagen";
 import { formatZahl } from "../logic/zahlen";
 import { Feld, GrosserKnopf, ZahlEingabe, eingabeKlasse } from "../ui/bausteine";
 
@@ -19,13 +20,13 @@ function SystemFormular(props: { s: Montagesystem }) {
     </Feld>
   );
   const zahl = (
-    feld: "hakenDruck" | "hakenSog" | "schieneMoment" | "schienenLaenge" | "maxHakenabstand" | "maxKragarm" | "schraubenJeHaken",
+    feld: "hakenDruck" | "hakenSog" | "hakenSchub" | "schieneMoment" | "schienenLaenge" | "maxHakenabstand" | "maxKragarm" | "schraubenJeHaken",
     label: string,
     suffix: string,
     standard: number,
   ) => (
     <Feld label={label}>
-      <ZahlEingabe klein wert={s[feld]} suffix={suffix} aufAenderung={(n) => setze({ [feld]: n ?? standard })} />
+      <ZahlEingabe klein wert={s[feld] ?? 0} suffix={suffix} aufAenderung={(n) => setze({ [feld]: n ?? standard })} />
     </Feld>
   );
 
@@ -40,8 +41,15 @@ function SystemFormular(props: { s: Montagesystem }) {
       <div className="grid grid-cols-3 gap-2">
         {zahl("hakenDruck", "Trag-fähigkeit Druck", "kN", 1.8)}
         {zahl("hakenSog", "Trag-fähigkeit Sog", "kN", 3)}
+        {zahl("hakenSchub", "Trag-fähigkeit Schub", "kN", 0)}
+      </div>
+      <div className="grid grid-cols-3 gap-2">
         {zahl("schraubenJeHaken", "Schrauben je Haken", "", 2)}
       </div>
+      <p className="text-[12px] text-dezent">
+        Schub = Kraft parallel zur Dachfläche (hangabwärts). Mit Wert wird
+        Druck + Schub gemeinsam nachgewiesen; 0 = nicht geprüft.
+      </p>
       <div className="mt-1 text-[13px] font-bold uppercase text-dezent">Schiene</div>
       {text("schieneName", "Bezeichnung Schiene", "z. B. Montageschiene 40 mm")}
       <div className="grid grid-cols-2 gap-2">
@@ -131,6 +139,26 @@ export default function Systeme() {
         );
       })}
       <GrosserKnopf aufKlick={() => void neu(false)}>+ Neues Montagesystem</GrosserKnopf>
+      <div className="mt-2 text-[13px] font-bold uppercase tracking-wide text-dezent">
+        Fertige Vorlagen
+      </div>
+      {SYSTEM_VORLAGEN.map((v) => {
+        const vorhanden = systeme.some((s) => s.hersteller === v.hersteller && s.name === v.name);
+        return (
+          <GrosserKnopf
+            key={v.name}
+            art="sekundaer"
+            deaktiviert={vorhanden}
+            aufKlick={() => {
+              const s = { ...v, id: neueId() };
+              void speichereSystem(s).then(() => setOffen(s.id));
+            }}
+          >
+            {vorhanden ? "✓ " : "+ "}
+            {v.hersteller} {v.name}
+          </GrosserKnopf>
+        );
+      })}
       <GrosserKnopf art="sekundaer" aufKlick={() => void neu(true)}>
         + Beispielsystem (zum Ausprobieren)
       </GrosserKnopf>

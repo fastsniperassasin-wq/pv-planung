@@ -190,15 +190,16 @@ export function planDokument(p: Projekt, erstelltAm = new Date()): TDocumentDefi
       });
       block.push(
         tabelle(
-          ["Bereich", "Druck (kN/m²)", "Sog (kN/m²)", "Hakenabstand max.", "Maßgebend"],
+          ["Bereich", "Druck (kN/m²)", "Sog (kN/m²)", "Schub (kN/m²)", "Hakenabstand max.", "Maßgebend"],
           (["innen", "rand", "eck"] as Bereich[]).map((b) => [
             BEREICH_TEXT[b],
             m(ds.bereiche[b].druck),
             m(ds.bereiche[b].sog),
+            m(ds.bereiche[b].schub),
             { text: `${m(ds.bereiche[b].maxAbstand)} m`, bold: true },
             ds.bereiche[b].massgebend,
           ]),
-          ["*", "auto", "auto", "auto", "*"],
+          ["*", "auto", "auto", "auto", "auto", "*"],
         ),
       );
     }

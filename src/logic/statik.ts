@@ -103,6 +103,7 @@ export function bereichAn(d: Dachflaeche, s: Statik, x: number, y: number): Bere
 export interface BereichsErgebnis {
   druck: number; // kN/m² Bemessungslast zur Dachfläche hin
   sog: number; // kN/m² Bemessungslast von der Dachfläche weg
+  schub: number; // kN/m² Bemessungslast hangabwärts (parallel zur Dachfläche)
   maxAbstand: number; // m zulässiger Hakenabstand
   maxKragarm: number; // m zulässiger Überstand
   massgebend: string; // was den Abstand begrenzt
@@ -133,6 +134,7 @@ export function dachStatik(d: Dachflaeche, st: Statik, sys: Montagesystem): Dach
 
   const a = (neigung * Math.PI) / 180;
   const cos = Math.cos(a);
+  const sin = Math.sin(a);
   const sk = schneelastBoden(st.schneelastzone, st.hoeheNN);
   const s = formbeiwert(neigung) * sk;
   const qp = boeengeschwindigkeitsdruck(st.windzone, st.kueste, Math.min(st.gebaeudeHoehe, 25));
@@ -142,7 +144,18 @@ export function dachStatik(d: Dachflaeche, st: Statik, sys: Montagesystem): Dach
   const g = st.eigengewicht * cos;
   const sn = s * cos * cos;
   const wd = cp.druck * qp;
-  const druck = Math.max(1.35 * g + 1.5 * sn + 1.5 * 0.6 * wd, 1.35 * g + 1.5 * wd + 1.5 * 0.5 * sn);
+  // Lasten parallel zur Dachfläche (hangabwärts)
+  const gt = st.eigengewicht * sin;
+  const stt = s * cos * sin;
+  // Kombinationen: Schnee führend / Wind führend
+  const kombis = [
+    { n: 1.35 * g + 1.5 * sn + 1.5 * 0.6 * wd, t: 1.35 * gt + 1.5 * stt },
+    { n: 1.35 * g + 1.5 * wd + 1.5 * 0.5 * sn, t: 1.35 * gt + 1.5 * 0.5 * stt },
+  ];
+  const druck = Math.max(...kombis.map((k) => k.n));
+  const schub = Math.max(...kombis.map((k) => k.t));
+  const rSchub = sys.hakenSchub ?? 0;
+  const mitSchub = rSchub > 0;
 
   // Zwei Schienen je Modulreihe → jede trägt die halbe Modulhöhe
   const modulH = d.quer ? d.modulBreite : d.modulHoehe;
@@ -153,10 +166,21 @@ export function dachStatik(d: Dachflaeche, st: Statik, sys: Montagesystem): Dach
     const qDruck = druck * einzugsbreite; // kN/m auf der Schiene
     const qSog = sog * einzugsbreite;
     const qMax = Math.max(qDruck, qSog);
+    // Haken: Druck bzw. Sog, mit Schub gemeinsam nachgewiesen (Σ F/R ≤ 1)
+    const ausnutzungDruck = Math.max(
+      ...kombis.map((k) => k.n / sys.hakenDruck + (mitSchub ? k.t / rSchub : 0)),
+    );
+    const ausnutzungSog = sog / sys.hakenSog + (mitSchub && sog > 0 ? (1.0 * gt) / rSchub : 0);
     const grenzen: [number, string][] = [
       [sys.maxHakenabstand, "Systemgrenze"],
-      [qDruck > 0 ? sys.hakenDruck / qDruck : Infinity, "Haken Druck (Schnee)"],
-      [qSog > 0 ? sys.hakenSog / qSog : Infinity, "Haken Sog (Wind)"],
+      [
+        ausnutzungDruck > 0 ? 1 / (ausnutzungDruck * einzugsbreite) : Infinity,
+        mitSchub ? "Haken Druck + Schub (Schnee)" : "Haken Druck (Schnee)",
+      ],
+      [
+        sog > 0 ? 1 / (ausnutzungSog * einzugsbreite) : Infinity,
+        mitSchub ? "Haken Sog + Schub (Wind)" : "Haken Sog (Wind)",
+      ],
       [qMax > 0 ? Math.sqrt((8 * sys.schieneMoment) / qMax) : Infinity, "Schiene Biegung"],
     ];
     grenzen.sort((x, y) => x[0] - y[0]);
@@ -164,6 +188,7 @@ export function dachStatik(d: Dachflaeche, st: Statik, sys: Montagesystem): Dach
     return {
       druck,
       sog,
+      schub,
       maxAbstand: abrunden(grenzen[0][0]),
       maxKragarm: abrunden(Math.min(sys.maxKragarm, kragSchiene)),
       massgebend: grenzen[0][1],
@@ -194,6 +219,7 @@ export function beispielSystem(id: string): Montagesystem {
     hakenName: "Dachhaken Ziegel",
     hakenDruck: 1.8,
     hakenSog: 3.0,
+    hakenSchub: 0,
     schieneName: "Montageschiene 40 mm",
     schieneMoment: 0.9,
     schienenLaenge: 4.2,
