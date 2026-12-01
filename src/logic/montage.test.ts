@@ -76,3 +76,11 @@ describe("dachMontage", () => {
     expect(m.schrauben).toBe(m.haken * 2);
   });
 });
+
+describe("Montageregeln", () => {
+  it("warnt bei Schienensträngen über 17,6 m", () => {
+    const d = { ...leereDachflaeche("d", "lang"), breite: 20, hoehe: 4 };
+    const m = dachMontage(d, STANDARD_MONTAGE_PROJEKT);
+    expect(m.warnungen.join()).toContain("thermische Trennung");
+  });
+});

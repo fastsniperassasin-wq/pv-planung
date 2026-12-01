@@ -83,11 +83,13 @@ describe("Hakenabstand aus Statik", () => {
 
 describe("K2-Vorlagen", () => {
   it("rechnet mit ETA-Werten und Schub-Nachweis", async () => {
-    const { SYSTEM_VORLAGEN } = await import("../data/systemVorlagen");
-    const k2 = { ...SYSTEM_VORLAGEN[0], id: "k2" };
-    // ETA-16/0709: F_Rk Druck 1,65 → 1,5; Zug 1,50·0,9/1,3 ≈ 1,04 (abgerundet 1,03)
-    expect(k2.hakenDruck).toBeCloseTo(1.65 / 1.1, 2);
-    expect(k2.hakenSog).toBeLessThanOrEqual((1.5 * 0.9) / 1.3);
+    const { k2System, k2Bemessung } = await import("../data/systemVorlagen");
+    const k2 = { ...k2System("sr50", "m-6x80"), id: "k2" };
+    // ETA-16/0709 (2025): F_Rk Druck 1,65 → 1,50; Schub 1,20 → 1,09; Zug 1,50·0,9/1,3 → 1,03
+    expect(k2.hakenDruck).toBe(1.5);
+    expect(k2.hakenSchub).toBe(1.09);
+    expect(k2.hakenSog).toBe(1.03);
+    expect(k2Bemessung({ druck: 1.56, schub: 0.68, zug: 0.96 })).toEqual({ druck: 1.41, schub: 0.61, sog: 0.66 });
     const st = { ...STANDARD_STATIK, system: k2 };
     const s = dachStatik(dach(), st, k2);
     // Schub hangabwärts bei 35° > 0, Druck + Schub begrenzt den Abstand

@@ -194,6 +194,11 @@ export function dachMontage(
       const x1 = g[0].x - mp.schienenUeberstand;
       const x2 = Math.max(...g.map((m) => m.x + m.b)) + mp.schienenUeberstand;
       const laenge = x2 - x1;
+      if (laenge > 17.6) {
+        warnungen.add(
+          "Schienenstrang länger als 17,6 m – thermische Trennung (Lücke im Schienenstrang) einplanen.",
+        );
+      }
       const schienenY: [number, number] = [yMittel + h * 0.25, yMittel + h * 0.75];
       const haken = schienenY.map((y) => {
         const maxAn = ds

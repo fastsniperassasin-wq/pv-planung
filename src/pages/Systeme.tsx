@@ -3,7 +3,7 @@ import { bildVerkleinern } from "../logic/bild";
 import type { Montagesystem } from "../model/types";
 import { loescheSystem, neueId, speichereSystem, useAppZustand } from "../store/store";
 import { beispielSystem, leeresSystem } from "../logic/statik";
-import { SYSTEM_VORLAGEN } from "../data/systemVorlagen";
+import { K2_HAKEN_VARIANTEN, K2_SCHIENEN, k2System } from "../data/systemVorlagen";
 import { formatZahl } from "../logic/zahlen";
 import { Feld, GrosserKnopf, ZahlEingabe, eingabeKlasse } from "../ui/bausteine";
 
@@ -134,6 +134,8 @@ function SystemFormular(props: { s: Montagesystem }) {
 export default function Systeme() {
   const { systeme, projekte } = useAppZustand();
   const [offen, setOffen] = useState<string | null>(null);
+  const [k2Schiene, setK2Schiene] = useState("sr50");
+  const [k2Haken, setK2Haken] = useState("m-6x80");
 
   async function neu(beispiel: boolean) {
     const s = beispiel ? beispielSystem(neueId()) : leeresSystem(neueId());
@@ -188,26 +190,58 @@ export default function Systeme() {
         );
       })}
       <GrosserKnopf aufKlick={() => void neu(false)}>+ Neues Montagesystem</GrosserKnopf>
-      <div className="mt-2 text-[13px] font-bold uppercase tracking-wide text-dezent">
-        Fertige Vorlagen
-      </div>
-      {SYSTEM_VORLAGEN.map((v) => {
-        const vorhanden = systeme.some((s) => s.hersteller === v.hersteller && s.name === v.name);
-        return (
-          <GrosserKnopf
-            key={v.name}
-            art="sekundaer"
-            deaktiviert={vorhanden}
-            aufKlick={() => {
-              const s = { ...v, id: neueId() };
-              void speichereSystem(s).then(() => setOffen(s.id));
-            }}
+      <div className="mt-2 flex flex-col gap-2 rounded-xl border-2 border-akzent bg-flaeche p-3">
+        <div className="text-[15px] font-bold">K2 Systems – Vorlage anlegen</div>
+        <Feld label="Schiene">
+          <select
+            className={eingabeKlasse + " px-2 py-2 text-[16px] min-h-11"}
+            value={k2Schiene}
+            onChange={(e) => setK2Schiene(e.target.value)}
           >
-            {vorhanden ? "✓ " : "+ "}
-            {v.hersteller} {v.name}
-          </GrosserKnopf>
-        );
-      })}
+            {K2_SCHIENEN.map((x) => (
+              <option key={x.key} value={x.key}>{x.name}</option>
+            ))}
+          </select>
+        </Feld>
+        <Feld label="Dachhaken SingleHook 3S – Befestigung">
+          <select
+            className={eingabeKlasse + " px-2 py-2 text-[16px] min-h-11"}
+            value={k2Haken}
+            onChange={(e) => setK2Haken(e.target.value)}
+          >
+            {K2_HAKEN_VARIANTEN.map((x) => (
+              <option key={x.key} value={x.key}>{x.text}</option>
+            ))}
+          </select>
+        </Feld>
+        {(() => {
+          const v = k2System(k2Schiene, k2Haken);
+          const vorhanden = systeme.some((s) => s.hersteller === v.hersteller && s.name === v.name);
+          return (
+            <>
+              <p className="text-[13px] text-dezent">
+                Tragfähigkeit je Haken (Bemessung): Druck {formatZahl(v.hakenDruck)} · Sog{" "}
+                {formatZahl(v.hakenSog)} · Schub {formatZahl(v.hakenSchub ?? 0)} kN · Schiene{" "}
+                {formatZahl(v.schieneMoment)} kNm
+              </p>
+              <GrosserKnopf
+                deaktiviert={vorhanden}
+                aufKlick={() => {
+                  const s = { ...v, id: neueId() };
+                  void speichereSystem(s).then(() => setOffen(s.id));
+                }}
+              >
+                {vorhanden ? "✓ Schon angelegt" : "+ Anlegen"}
+              </GrosserKnopf>
+            </>
+          );
+        })()}
+        <p className="text-[12px] text-dezent">
+          Quelle: ETA-16/0709 vom 09.04.2025 (Tabelle B.1). Für SingleHook 4S,
+          3S Light, 3S Long, 1.1 und Vario liegen keine Tragfähigkeiten vor –
+          diese bei Bedarf als eigenes System mit Werten aus K2 Base anlegen.
+        </p>
+      </div>
       <GrosserKnopf art="sekundaer" aufKlick={() => void neu(true)}>
         + Beispielsystem (zum Ausprobieren)
       </GrosserKnopf>
