@@ -15,7 +15,7 @@ import { SKIZZE_CROSSHOOK_3S } from "./hakenSkizzen";
  * Schienen (Aluminium EN AW-6063 T66, f0 = 200 N/mm², γM1 = 1,1):
  *   SingleRail 50: Wy = 3,98 cm³ (K2-Datenblatt 2002459) → M_Rd = 0,72 kNm
  *   SingleRail 36: W = 2,14 cm³ (kleinerer Händlerwert, K2-Datenblatt fehlt) → M_Rd = 0,38 kNm
- *   Lieferlängen laut K2-Katalog Schrägdach.
+ *   Lieferlängen laut K2-Online-Katalog (SingleRail 36: 2,40/3,65/4,80/5,95 m; Standard 4,80 m).
  */
 const QUELLE =
   "Haken: ETA-16/0709 Tab. B.1 (F_Rk), umgerechnet auf Bemessungswerte (Druck/Schub ÷ 1,1; Zug × 0,9 ÷ 1,3), Sparren C24, Schrauben 6×80. " +
@@ -32,7 +32,7 @@ export const SYSTEM_VORLAGEN: Omit<Montagesystem, "id">[] = [
     hakenSchub: 1.09,
     schieneName: "SingleRail 50",
     schieneMoment: 0.72,
-    schienenLaenge: 4.4,
+    schienenLaenge: 4.8,
     maxHakenabstand: 2.0,
     maxKragarm: 0.5,
     schraubenJeHaken: 2,
@@ -48,7 +48,7 @@ export const SYSTEM_VORLAGEN: Omit<Montagesystem, "id">[] = [
     hakenSchub: 1.07,
     schieneName: "SingleRail 50",
     schieneMoment: 0.72,
-    schienenLaenge: 4.4,
+    schienenLaenge: 4.8,
     maxHakenabstand: 2.0,
     maxKragarm: 0.5,
     schraubenJeHaken: 4,
@@ -64,7 +64,7 @@ export const SYSTEM_VORLAGEN: Omit<Montagesystem, "id">[] = [
     hakenSchub: 1.09,
     schieneName: "SingleRail 36",
     schieneMoment: 0.38,
-    schienenLaenge: 4.4,
+    schienenLaenge: 4.8,
     maxHakenabstand: 2.0,
     maxKragarm: 0.5,
     schraubenJeHaken: 2,
