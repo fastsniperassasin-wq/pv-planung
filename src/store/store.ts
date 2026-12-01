@@ -3,6 +3,8 @@ import type { Projekt } from "../model/types";
 import { leereDachflaeche } from "../logic/dach";
 import { MATERIAL_VORLAGE } from "../data/materialVorlage";
 import * as db from "./db";
+import { STANDARD_MONTAGE_PROJEKT } from "../logic/montage";
+import { STANDARD_ELEKTRIK } from "../logic/strings";
 
 export interface AppZustand {
   geladen: boolean;
@@ -96,7 +98,7 @@ export function neueId(): string {
 export function neuesProjekt(beginnIso: string): Projekt {
   const jetzt = new Date().toISOString();
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     id: neueId(),
     angelegtAm: jetzt,
     geaendertAm: jetzt,
@@ -115,6 +117,8 @@ export function neuesProjekt(beginnIso: string): Projekt {
       menge: "",
       erledigt: false,
     })),
+    montage: { ...STANDARD_MONTAGE_PROJEKT },
+    elektrik: { ...STANDARD_ELEKTRIK },
   };
 }
 

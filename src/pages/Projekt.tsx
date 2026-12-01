@@ -19,6 +19,9 @@ import {
   projektModule,
 } from "../logic/dach";
 import { formatZahl } from "../logic/zahlen";
+import { projektMontage } from "../logic/montage";
+import { strangBelegung, stringPlan } from "../logic/strings";
+import { MaterialBerechnungKarte, MontageKarte, StringPlanung } from "../ui/Planung";
 
 export default function ProjektPage(props: { id: string }) {
   const { projekte } = useAppZustand();
@@ -50,6 +53,8 @@ export default function ProjektPage(props: { id: string }) {
   }
 
   const besorgt = p.material.filter((m) => m.erledigt).length;
+  const montage = projektMontage(p);
+  const plan = stringPlan(p);
 
   return (
     <div className="flex flex-col gap-5">
@@ -160,7 +165,7 @@ export default function ProjektPage(props: { id: string }) {
         <h2 className="text-[16px] font-bold uppercase tracking-wide text-dezent">
           Dachflächenplaner
         </h2>
-        {p.dachflaechen.map((d) => (
+        {p.dachflaechen.map((d, dachIndex) => (
           <div key={d.id} className="flex flex-col gap-3 rounded-xl border-2 border-linie bg-flaeche p-3">
             <div className="flex gap-2">
               <input
@@ -277,6 +282,19 @@ export default function ProjektPage(props: { id: string }) {
                   : setzeDach(d.id, {
                       freieModule: d.freieModule.filter((f) => f.id !== id),
                     })
+              }
+              montage={montage.dach[dachIndex].m}
+              strangVon={strangBelegung(
+                d,
+                plan.daecher.find((x) => x.dachId === d.id)?.straenge ?? [],
+              )}
+            />
+
+            <MontageKarte
+              d={d}
+              montage={montage.dach[dachIndex].m}
+              aufAenderung={(teil) =>
+                setzeDach(d.id, { montage: { ...d.montage, ...teil } })
               }
             />
 
@@ -497,6 +515,25 @@ export default function ProjektPage(props: { id: string }) {
           + Weitere Dachfläche
         </GrosserKnopf>
       </section>
+
+      {/* ---------- String-Planung ---------- */}
+      <StringPlanung
+        p={p}
+        plan={plan}
+        aufAenderung={(teil) =>
+          setze((x) => ({ ...x, elektrik: { ...x.elektrik, ...teil } }))
+        }
+      />
+
+      {/* ---------- Material-Berechnung ---------- */}
+      <MaterialBerechnungKarte
+        p={p}
+        neueId={neueId}
+        aufSchienenLaenge={(n) =>
+          setze((x) => ({ ...x, montage: { ...x.montage, schienenLaenge: n } }))
+        }
+        aufUebernehmen={(material) => setze((x) => ({ ...x, material }))}
+      />
 
       {/* ---------- Material-Checkliste ---------- */}
       <section className="flex flex-col gap-2">

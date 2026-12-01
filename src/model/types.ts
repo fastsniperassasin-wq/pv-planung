@@ -36,6 +36,39 @@ export interface Dachflaeche {
   deaktiviert: number[]; // von Hand abgewählte Modulplätze
   hindernisse: Hindernis[];
   freieModule: FreiModul[];
+  montage: MontageDach;
+}
+
+/** Unterkonstruktion je Dachfläche (Maße in m, ab linkem Dachrand). */
+export interface MontageDach {
+  sparrenAbstand: number; // Achsmaß der Sparren
+  ersterSparren: number; // Lage der ersten Sparrenachse ab linkem Rand
+  hakenMaxAbstand: number; // größter zulässiger Hakenabstand (Statik)
+}
+
+/** Elektrische Modul- und Wechselrichterdaten für die String-Planung. */
+export interface Elektrik {
+  modulVoc: number; // V Leerlaufspannung (STC)
+  modulVmpp: number; // V MPP-Spannung (STC)
+  modulIsc: number; // A Kurzschlussstrom
+  tkSpannung: number; // %/K Temperaturkoeffizient (negativ)
+  wrName: string;
+  wrAnzahl: number;
+  wrLeistungKw: number; // AC-Nennleistung je WR
+  wrMaxDc: number; // V max. DC-Eingangsspannung
+  wrMpptMin: number; // V
+  wrMpptMax: number; // V
+  wrMpptAnzahl: number; // MPP-Tracker je WR
+  wrMaxStrom: number; // A max. Eingangsstrom je MPPT
+  tempMin: number; // °C tiefste Zelltemperatur
+  tempMax: number; // °C höchste Zelltemperatur
+  kabelweg: number; // m einfache Strecke Dach → Wechselrichter
+}
+
+/** Projektweite Montage-Einstellungen. */
+export interface MontageProjekt {
+  schienenLaenge: number; // m Lieferlänge
+  schienenUeberstand: number; // m Überstand je Schienenende
 }
 
 export interface MaterialPosten {
@@ -46,7 +79,7 @@ export interface MaterialPosten {
 }
 
 export interface Projekt {
-  schemaVersion: 2;
+  schemaVersion: 3;
   id: string;
   angelegtAm: string; // ISO
   geaendertAm: string; // ISO
@@ -63,9 +96,11 @@ export interface Projekt {
 
   dachflaechen: Dachflaeche[];
   material: MaterialPosten[];
+  montage: MontageProjekt;
+  elektrik: Elektrik;
 }
 
-export const AKTUELLE_SCHEMA_VERSION = 2 as const;
+export const AKTUELLE_SCHEMA_VERSION = 3 as const;
 
 export const STATUS_TEXT: Record<ProjektStatus, string> = {
   geplant: "Geplant",

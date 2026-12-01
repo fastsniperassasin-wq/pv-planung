@@ -2,6 +2,10 @@ import { useRef, useState } from "react";
 import type { Dachflaeche } from "../model/types";
 import { aktiveModule, kwp, slotInfos } from "../logic/dach";
 import { formatZahl } from "../logic/zahlen";
+import type { DachMontage } from "../logic/montage";
+import { STRANG_FARBEN } from "../logic/strings";
+
+export type Ansicht = "belegung" | "montage" | "strings";
 
 type Auswahl = { typ: "hindernis" | "frei"; id: string } | null;
 
@@ -14,8 +18,12 @@ export default function DachPlaner(props: {
   aufToggle: (index: number) => void;
   aufBewegt: (typ: "hindernis" | "frei", id: string, x: number, y: number) => void;
   aufLoeschen: (typ: "hindernis" | "frei", id: string) => void;
+  montage: DachMontage;
+  strangVon: Map<string, number>;
 }) {
-  const { d } = props;
+  const { d, montage, strangVon } = props;
+  const [ansicht, setAnsicht] = useState<Ansicht>("belegung");
+  const bearbeitbar = ansicht === "belegung";
   const svgRef = useRef<SVGSVGElement>(null);
   const [auswahl, setAuswahl] = useState<Auswahl>(null);
   const [tempPos, setTempPos] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -109,8 +117,63 @@ export default function DachPlaner(props: {
       ? d.freieModule.find((f) => f.id === auswahl.id)
       : undefined;
 
+  const modulFuellung = (key: string): string => {
+    if (ansicht === "montage") return "rgba(22,54,92,0.35)";
+    if (ansicht === "strings") {
+      const nr = strangVon.get(key);
+      return nr ? STRANG_FARBEN[(nr - 1) % STRANG_FARBEN.length] : "#16365c";
+    }
+    return "#16365c";
+  };
+  const modulText = (key: string, x: number, y: number) => {
+    if (ansicht !== "strings") return null;
+    const nr = strangVon.get(key);
+    if (!nr) return null;
+    return (
+      <text
+        x={x + r.modulB / 2}
+        y={y + r.modulH / 2 + 0.1}
+        textAnchor="middle"
+        fontSize={0.3}
+        fontWeight="bold"
+        fill="#fff"
+        style={{ pointerEvents: "none", userSelect: "none" }}
+      >
+        S{nr}
+      </text>
+    );
+  };
+
   return (
     <div>
+      <div className="mb-2 grid grid-cols-3 gap-1" role="tablist" aria-label="Ansicht der Dachfläche">
+        {(
+          [
+            ["belegung", "Belegung"],
+            ["montage", "Montageplan"],
+            ["strings", "Strings"],
+          ] as const
+        ).map(([wert, text]) => (
+          <button
+            key={wert}
+            type="button"
+            role="tab"
+            aria-selected={ansicht === wert}
+            className={
+              "min-h-11 rounded-lg border-2 text-[14px] font-bold " +
+              (ansicht === wert
+                ? "border-tinte bg-tinte text-white"
+                : "border-linie bg-flaeche text-dezent")
+            }
+            onClick={() => {
+              setAnsicht(wert);
+              setAuswahl(null);
+            }}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
       <svg
         ref={svgRef}
         viewBox={`-0.1 -0.1 ${breite + 0.2} ${hoehe + 0.2}`}
@@ -136,20 +199,25 @@ export default function DachPlaner(props: {
             rx={0.02}
             fill={
               s.zustand === "aktiv"
-                ? "#16365c"
+                ? modulFuellung(`s${s.index}`)
                 : s.zustand === "abgewaehlt"
-                  ? "rgba(255,255,255,0.65)"
+                  ? bearbeitbar
+                    ? "rgba(255,255,255,0.65)"
+                    : "rgba(255,255,255,0.12)"
                   : "rgba(255,255,255,0.15)"
             }
             stroke={s.zustand === "aktiv" ? "#9db8d8" : "#68717f"}
             strokeWidth={s.zustand === "aktiv" ? 0.015 : 0.02}
             strokeDasharray={s.zustand === "aktiv" ? undefined : "0.08 0.06"}
-            style={{ cursor: s.zustand === "blockiert" ? "default" : "pointer" }}
+            style={{ cursor: s.zustand === "blockiert" || !bearbeitbar ? "default" : "pointer" }}
             onClick={() => {
-              if (s.zustand !== "blockiert") props.aufToggle(s.index);
+              if (bearbeitbar && s.zustand !== "blockiert") props.aufToggle(s.index);
             }}
           />
         ))}
+        {info.slots
+          .filter((s) => s.zustand === "aktiv")
+          .map((s) => <g key={`t${s.index}`}>{modulText(`s${s.index}`, s.x, s.y)}</g>)}
 
         {/* Hindernisse (ziehbar) */}
         {d.hindernisse.map((h) => {
@@ -166,7 +234,7 @@ export default function DachPlaner(props: {
                 fill="rgba(241,244,248,0.95)"
                 stroke={gewaehlt ? "#d97706" : "#1c2433"}
                 strokeWidth={gewaehlt ? 0.05 : 0.03}
-                style={{ cursor: "grab" }}
+                style={{ cursor: "grab", pointerEvents: bearbeitbar ? "auto" : "none" }}
                 onPointerDown={(e) => startDrag(e, "hindernis", h.id, p.x, p.y, h.breite, h.hoehe)}
                 onPointerMove={bewegDrag}
                 onPointerUp={endeDrag}
@@ -193,24 +261,63 @@ export default function DachPlaner(props: {
           const p = pos(f.id, f.x, f.y);
           const gewaehlt = auswahl?.typ === "frei" && auswahl.id === f.id;
           return (
-            <rect
-              key={f.id}
-              x={p.x}
-              y={p.y}
-              width={r.modulB}
-              height={r.modulH}
-              rx={0.02}
-              fill="#16365c"
-              stroke={gewaehlt ? "#d97706" : "#f0a92e"}
-              strokeWidth={gewaehlt ? 0.05 : 0.03}
-              style={{ cursor: "grab" }}
-              onPointerDown={(e) => startDrag(e, "frei", f.id, p.x, p.y, r.modulB, r.modulH)}
-              onPointerMove={bewegDrag}
-              onPointerUp={endeDrag}
-              onPointerCancel={endeDrag}
-            />
+            <g key={f.id}>
+              <rect
+                x={p.x}
+                y={p.y}
+                width={r.modulB}
+                height={r.modulH}
+                rx={0.02}
+                fill={modulFuellung(`f${f.id}`)}
+                stroke={gewaehlt ? "#d97706" : "#f0a92e"}
+                strokeWidth={gewaehlt ? 0.05 : 0.03}
+                style={{ cursor: "grab", pointerEvents: bearbeitbar ? "auto" : "none" }}
+                onPointerDown={(e) => startDrag(e, "frei", f.id, p.x, p.y, r.modulB, r.modulH)}
+                onPointerMove={bewegDrag}
+                onPointerUp={endeDrag}
+                onPointerCancel={endeDrag}
+              />
+              {modulText(`f${f.id}`, p.x, p.y)}
+            </g>
           );
         })}
+
+        {/* Montageplan: Sparren, Schienen, Dachhaken */}
+        {ansicht === "montage" ? (
+          <g style={{ pointerEvents: "none" }}>
+            {montage.sparren.map((x) => (
+              <line
+                key={`sp${x}`}
+                x1={x}
+                y1={0}
+                x2={x}
+                y2={hoehe}
+                stroke="#7a3a1e"
+                strokeWidth={0.025}
+                strokeDasharray="0.12 0.08"
+              />
+            ))}
+            {montage.straenge.map((st, i) =>
+              st.schienenY.map((y, j) => (
+                <g key={`sch${i}-${j}`}>
+                  <line x1={st.x1} y1={y} x2={st.x2} y2={y} stroke="#e5e7eb" strokeWidth={0.06} />
+                  {st.haken.map((hx) => (
+                    <rect
+                      key={hx}
+                      x={hx - 0.06}
+                      y={y - 0.06}
+                      width={0.12}
+                      height={0.12}
+                      fill="#f59e0b"
+                      stroke="#1c2433"
+                      strokeWidth={0.02}
+                    />
+                  ))}
+                </g>
+              )),
+            )}
+          </g>
+        ) : null}
       </svg>
 
       {gewaehltesHindernis || gewaehltesFrei ? (
@@ -238,7 +345,16 @@ export default function DachPlaner(props: {
 
       <div className="mt-2 flex items-center justify-between gap-2">
         <span className="text-[14px] text-dezent">
-          Raster {r.spalten} × {r.zeilen} · Modul antippen = aus-/einplanen
+          {ansicht === "belegung" ? (
+            <>Raster {r.spalten} × {r.zeilen} · Modul antippen = aus-/einplanen</>
+          ) : ansicht === "montage" ? (
+            <>
+              <span className="text-[#b45309]">■</span> {montage.haken} Dachhaken ·
+              ━ Schiene · ┆ Sparren
+            </>
+          ) : (
+            <>Farben = Stränge (S1, S2 …), Verschaltung in Schlangenlinie</>
+          )}
         </span>
         <span className="flex-none rounded-full bg-sonne-hell px-3 py-1 text-[14px] font-bold text-sonne">
           {aktiveModule(d)} Module · {formatZahl(kwp(d))} kWp

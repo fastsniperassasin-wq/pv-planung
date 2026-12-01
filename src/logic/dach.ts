@@ -159,5 +159,6 @@ export function leereDachflaeche(id: string, name: string): Dachflaeche {
     deaktiviert: [],
     hindernisse: [],
     freieModule: [],
+    montage: { sparrenAbstand: 0.8, ersterSparren: 0.4, hakenMaxAbstand: 1.2 },
   };
 }

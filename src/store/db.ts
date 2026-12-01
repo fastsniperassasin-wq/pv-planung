@@ -1,6 +1,8 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { Projekt } from "../model/types";
 import { AKTUELLE_SCHEMA_VERSION } from "../model/types";
+import { STANDARD_MONTAGE_DACH, STANDARD_MONTAGE_PROJEKT } from "../logic/montage";
+import { STANDARD_ELEKTRIK } from "../logic/strings";
 
 interface PvDb extends DBSchema {
   projekte: { key: string; value: Projekt };
@@ -53,6 +55,19 @@ export function migriere(p: Projekt): Projekt {
         hindernisse: d.hindernisse ?? [],
         freieModule: d.freieModule ?? [],
       })),
+    };
+  }
+  if (x.schemaVersion === 2) {
+    // Version 3: Unterkonstruktion je Dachfläche, Montage + Elektrik je Projekt
+    x = {
+      ...x,
+      schemaVersion: 3,
+      dachflaechen: x.dachflaechen.map((d) => ({
+        ...d,
+        montage: d.montage ?? { ...STANDARD_MONTAGE_DACH },
+      })),
+      montage: x.montage ?? { ...STANDARD_MONTAGE_PROJEKT },
+      elektrik: x.elektrik ?? { ...STANDARD_ELEKTRIK },
     };
   }
   if (x.schemaVersion !== AKTUELLE_SCHEMA_VERSION) {
