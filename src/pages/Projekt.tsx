@@ -21,6 +21,7 @@ import {
 import { formatZahl } from "../logic/zahlen";
 import { projektMontage } from "../logic/montage";
 import { strangBelegung, stringPlan } from "../logic/strings";
+import PdfKnoepfe from "../ui/PdfKnoepfe";
 import { MaterialBerechnungKarte, MontageKarte, StringPlanung } from "../ui/Planung";
 
 export default function ProjektPage(props: { id: string }) {
@@ -78,6 +79,8 @@ export default function ProjektPage(props: { id: string }) {
           </div>
         </div>
       </div>
+
+      <PdfKnoepfe p={p} />
 
       {/* ---------- Stammdaten ---------- */}
       <section className="flex flex-col gap-3">
