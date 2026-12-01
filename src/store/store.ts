@@ -177,6 +177,13 @@ export function aenderProjekt(
 
 /* ---------- Montagesysteme ---------- */
 
+/** Projekte bekommen eine Kopie der Werte – ohne Bild (spart Speicher). */
+export function ohneBild(s: Montagesystem): Montagesystem {
+  const { bild: _bild, ...rest } = s;
+  void _bild;
+  return rest;
+}
+
 /**
  * System speichern. Projekte, die dieses System gewählt haben, bekommen
  * die neuen Werte gleich mit (dort liegt eine Kopie, damit PDF und
@@ -194,7 +201,7 @@ export async function speichereSystem(s: Montagesystem): Promise<void> {
   melde();
   for (const p of zustand.projekte) {
     if (p.statik.system?.id === s.id) {
-      aenderProjekt(p.id, (x) => ({ ...x, statik: { ...x.statik, system: { ...s } } }));
+      aenderProjekt(p.id, (x) => ({ ...x, statik: { ...x.statik, system: ohneBild(s) } }));
     }
   }
   planeAutoSicherung();

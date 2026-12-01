@@ -1,4 +1,5 @@
 import type { Montagesystem } from "../model/types";
+import { SKIZZE_CROSSHOOK_3S } from "./hakenSkizzen";
 
 /**
  * Fertige Montagesysteme aus Herstellerunterlagen.
@@ -25,6 +26,7 @@ export const SYSTEM_VORLAGEN: Omit<Montagesystem, "id">[] = [
     hersteller: "K2 Systems",
     name: "SingleRail 50 + CrossHook 3S (mittig, 2 Schrauben)",
     hakenName: "CrossHook 3S",
+    bild: SKIZZE_CROSSHOOK_3S,
     hakenDruck: 1.5,
     hakenSog: 1.03,
     hakenSchub: 1.09,
@@ -40,6 +42,7 @@ export const SYSTEM_VORLAGEN: Omit<Montagesystem, "id">[] = [
     hersteller: "K2 Systems",
     name: "SingleRail 50 + CrossHook 3S (außermittig, 4 Schrauben)",
     hakenName: "CrossHook 3S",
+    bild: SKIZZE_CROSSHOOK_3S,
     hakenDruck: 1.41,
     hakenSog: 1.15,
     hakenSchub: 1.07,
@@ -55,6 +58,7 @@ export const SYSTEM_VORLAGEN: Omit<Montagesystem, "id">[] = [
     hersteller: "K2 Systems",
     name: "SingleRail 36 + CrossHook 3S (mittig, 2 Schrauben)",
     hakenName: "CrossHook 3S",
+    bild: SKIZZE_CROSSHOOK_3S,
     hakenDruck: 1.5,
     hakenSog: 1.03,
     hakenSchub: 1.09,

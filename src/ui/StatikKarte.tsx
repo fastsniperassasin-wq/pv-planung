@@ -2,7 +2,7 @@ import type { Projekt, Statik } from "../model/types";
 import type { ProjektMontage } from "../logic/montage";
 import { BEREICH_TEXT, SCHNEELASTZONEN, WINDZONEN, type Bereich } from "../logic/statik";
 import { formatZahl } from "../logic/zahlen";
-import { useAppZustand } from "../store/store";
+import { ohneBild, useAppZustand } from "../store/store";
 import { geheZu } from "./router";
 import { Feld, ZahlEingabe, eingabeKlasse } from "./bausteine";
 
@@ -56,7 +56,7 @@ export default function StatikKarte(props: {
             value={st.system?.id ?? ""}
             onChange={(e) => {
               const sys = systeme.find((x) => x.id === e.target.value);
-              props.aufAenderung({ system: sys ? { ...sys } : null }, sys?.schienenLaenge);
+              props.aufAenderung({ system: sys ? ohneBild(sys) : null }, sys?.schienenLaenge);
             }}
           >
             <option value="">– ohne Statik (Hakenabstand von Hand) –</option>
@@ -70,6 +70,16 @@ export default function StatikKarte(props: {
             ) : null}
           </select>
         </Feld>
+        {(() => {
+          const bild = systeme.find((x) => x.id === st.system?.id)?.bild;
+          return bild ? (
+            <img
+              src={bild}
+              alt={st.system?.hakenName || "Dachhaken"}
+              className="max-h-40 self-start rounded-lg border-2 border-linie bg-white object-contain"
+            />
+          ) : null;
+        })()}
         {systeme.length === 0 ? (
           <button
             type="button"

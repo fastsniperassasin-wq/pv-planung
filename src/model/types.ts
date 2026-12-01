@@ -94,6 +94,7 @@ export interface Montagesystem {
   maxKragarm: number; // m max. Schienenüberstand über den letzten Haken
   schraubenJeHaken: number;
   notiz: string;
+  bild?: string; // Bild des Hakens (Data-URL), nur in der Systemliste – nicht in Projekten
 }
 
 export type Schneelastzone = "1" | "1a" | "2" | "2a" | "3";

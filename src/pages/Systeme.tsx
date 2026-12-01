@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { bildVerkleinern } from "../logic/bild";
 import type { Montagesystem } from "../model/types";
 import { loescheSystem, neueId, speichereSystem, useAppZustand } from "../store/store";
 import { beispielSystem, leeresSystem } from "../logic/statik";
@@ -8,6 +9,8 @@ import { Feld, GrosserKnopf, ZahlEingabe, eingabeKlasse } from "../ui/bausteine"
 
 function SystemFormular(props: { s: Montagesystem }) {
   const { s } = props;
+  const dateiRef = useRef<HTMLInputElement>(null);
+  const [bildFehler, setBildFehler] = useState("");
   const setze = (teil: Partial<Montagesystem>) => void speichereSystem({ ...s, ...teil });
   const text = (feld: "hersteller" | "name" | "hakenName" | "schieneName", label: string, platzhalter: string) => (
     <Feld label={label}>
@@ -37,6 +40,47 @@ function SystemFormular(props: { s: Montagesystem }) {
         {text("name", "System", "z. B. Schienensystem Ziegel")}
       </div>
       <div className="mt-1 text-[13px] font-bold uppercase text-dezent">Dachhaken</div>
+      {s.bild ? (
+        <img
+          src={s.bild}
+          alt={s.hakenName || "Dachhaken"}
+          className="max-h-48 self-start rounded-lg border-2 border-linie bg-white object-contain"
+        />
+      ) : null}
+      <div className="flex gap-2">
+        <button
+          type="button"
+          className="min-h-11 flex-1 rounded-lg border-2 border-akzent px-3 text-[14px] font-bold text-akzent"
+          onClick={() => dateiRef.current?.click()}
+        >
+          {s.bild ? "Bild ändern" : "📷 Bild hinterlegen"}
+        </button>
+        {s.bild ? (
+          <button
+            type="button"
+            className="min-h-11 rounded-lg border-2 border-linie px-3 text-[14px] font-bold text-fehler"
+            onClick={() => setze({ bild: undefined })}
+          >
+            Bild entfernen
+          </button>
+        ) : null}
+      </div>
+      <input
+        ref={dateiRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const datei = e.target.files?.[0];
+          e.target.value = "";
+          if (!datei) return;
+          setBildFehler("");
+          bildVerkleinern(datei)
+            .then((bild) => setze({ bild }))
+            .catch((err: unknown) => setBildFehler(String(err)));
+        }}
+      />
+      {bildFehler ? <p className="text-[13px] text-fehler">{bildFehler}</p> : null}
       {text("hakenName", "Bezeichnung Haken", "z. B. Dachhaken Ziegel verstellbar")}
       <div className="grid grid-cols-3 gap-2">
         {zahl("hakenDruck", "Trag-fähigkeit Druck", "kN", 1.8)}
@@ -116,10 +160,14 @@ export default function Systeme() {
           <div key={s.id} className="rounded-xl border-2 border-linie bg-flaeche p-3">
             <button
               type="button"
-              className="w-full text-left"
+              className="flex w-full items-center gap-3 text-left"
               aria-expanded={offen === s.id}
               onClick={() => setOffen(offen === s.id ? null : s.id)}
             >
+              {s.bild ? (
+                <img src={s.bild} alt="" className="h-14 w-14 flex-none rounded-lg border border-linie bg-white object-contain" />
+              ) : null}
+              <span className="min-w-0 flex-1">
               <div className="text-[16px] font-bold">
                 {offen === s.id ? "▴ " : "▸ "}
                 {[s.hersteller, s.name].filter(Boolean).join(" · ") || "Neues System"}
@@ -129,6 +177,7 @@ export default function Systeme() {
                 {formatZahl(s.schieneMoment)} kNm · max. {formatZahl(s.maxHakenabstand)} m
                 {genutzt ? ` · in ${genutzt} Projekt${genutzt === 1 ? "" : "en"}` : ""}
               </div>
+              </span>
             </button>
             {offen === s.id ? (
               <div className="mt-3 border-t-2 border-linie pt-3">
