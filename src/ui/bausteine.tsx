@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ProjektStatus } from "../model/types";
 import { STATUS_TEXT } from "../model/types";
 import { parseDezimal, formatZahl } from "../logic/zahlen";
@@ -51,7 +51,11 @@ export function ZahlEingabe(props: {
   klein?: boolean;
 }) {
   const [text, setText] = useState(formatZahl(props.wert, 3));
+  // Während der Eingabe nicht von außen überschreiben – sonst springt z. B.
+  // ein Standardwert zurück ins Feld, sobald man es leert.
+  const fokus = useRef(false);
   useEffect(() => {
+    if (fokus.current) return;
     const extern = props.wert;
     const lokal = parseDezimal(text);
     if (extern !== lokal) setText(formatZahl(extern, 3));
@@ -69,6 +73,14 @@ export function ZahlEingabe(props: {
         }
         value={text}
         placeholder={props.platzhalter}
+        onFocus={() => {
+          fokus.current = true;
+        }}
+        onBlur={() => {
+          fokus.current = false;
+          // nach dem Verlassen den tatsächlich gespeicherten Wert anzeigen
+          setText(formatZahl(props.wert, 3));
+        }}
         onChange={(e) => {
           setText(e.target.value);
           props.aufAenderung(parseDezimal(e.target.value));
@@ -132,4 +144,19 @@ export function StatusChip(props: { status: ProjektStatus }) {
       {STATUS_TEXT[props.status]}
     </span>
   );
+}
+
+/** true auf breiten Bildschirmen (Laptop/Tablet quer, ab 1024 px). */
+export function useBreitbild(): boolean {
+  const abfrage = "(min-width: 1024px)";
+  const [breit, setBreit] = useState(
+    () => typeof window !== "undefined" && window.matchMedia(abfrage).matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia(abfrage);
+    const aendern = () => setBreit(mq.matches);
+    mq.addEventListener("change", aendern);
+    return () => mq.removeEventListener("change", aendern);
+  }, []);
+  return breit;
 }

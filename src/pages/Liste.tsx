@@ -124,7 +124,7 @@ export default function Liste() {
         </p>
       ) : (
         <>
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col gap-3 lg:grid lg:grid-cols-2 xl:grid-cols-3">
             {gefiltert.map((p) => (
               <li key={p.id}>
                 <button

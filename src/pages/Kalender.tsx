@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { erstelleProjekt, useAppZustand } from "../store/store";
 import { geheZu } from "../ui/router";
-import { GrosserKnopf, STATUS_FARBEN, StatusChip } from "../ui/bausteine";
+import { GrosserKnopf, STATUS_FARBEN, StatusChip, useBreitbild } from "../ui/bausteine";
 import {
   MONATSNAMEN,
   WOCHENTAGE_KURZ,
@@ -21,6 +21,7 @@ let gemerkterMonat: { jahr: number; monat: number } | null = null;
 
 export default function Kalender() {
   const { projekte } = useAppZustand();
+  const istGross = useBreitbild();
   const heute = heuteIso();
   const [ansicht, setAnsicht] = useState(() => {
     if (gemerkterMonat) return gemerkterMonat;
@@ -103,7 +104,7 @@ export default function Kalender() {
                 type="button"
                 onClick={() => setGewaehlterTag(gewaehlt ? null : zelle.iso)}
                 className={
-                  "flex min-h-[72px] flex-col items-stretch gap-0.5 border-b border-r border-linie p-1 text-left last:border-r-0 " +
+                  "flex min-h-[72px] lg:min-h-[110px] flex-col items-stretch gap-0.5 border-b border-r border-linie p-1 text-left last:border-r-0 " +
                   (zelle.imMonat ? "bg-flaeche" : "bg-grund") +
                   (gewaehlt ? " outline outline-2 -outline-offset-2 outline-akzent" : "")
                 }
@@ -120,20 +121,20 @@ export default function Kalender() {
                 >
                   {zelle.tag}
                 </span>
-                {eintraege.slice(0, 2).map((p) => (
+                {eintraege.slice(0, istGross ? 4 : 2).map((p) => (
                   <span
                     key={p.id}
                     className={
-                      "truncate rounded px-1 text-[10px] font-bold leading-4 " +
+                      "truncate rounded px-1 text-[10px] lg:text-[12px] font-bold leading-4 lg:leading-5 " +
                       STATUS_FARBEN[p.status].voll
                     }
                   >
                     {p.name || p.kunde || "PV-Projekt"}
                   </span>
                 ))}
-                {eintraege.length > 2 ? (
+                {eintraege.length > (istGross ? 4 : 2) ? (
                   <span className="text-[10px] font-bold text-dezent">
-                    +{eintraege.length - 2} weitere
+                    +{eintraege.length - (istGross ? 4 : 2)} weitere
                   </span>
                 ) : null}
               </button>

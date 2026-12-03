@@ -144,7 +144,7 @@ export default function Systeme() {
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 lg:max-w-3xl">
       <p className="text-[14px] text-dezent">
         Hier die Daten der Montagesysteme hinterlegen. Im Projekt unter
         „Statik &amp; Lasten“ wählen Sie dann das System aus – die App

@@ -60,13 +60,56 @@ export default function App() {
           ? "PV-Projekt"
           : "Kalender";
 
+  const menueKnoepfe = (
+    <ul className="flex flex-col gap-2">
+      {MENUE.map((m) => (
+        <li key={m.titel}>
+          <button
+            type="button"
+            className={
+              "flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-[16px] font-bold " +
+              (route.name === m.route.name
+                ? "bg-akzent-hell text-akzent"
+                : "text-tinte hover:bg-grund active:bg-grund")
+            }
+            onClick={() => {
+              setMenueOffen(false);
+              geheZu(m.route);
+            }}
+          >
+            <span aria-hidden className="text-[20px]">
+              {m.symbol}
+            </span>
+            {m.titel}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
-    <div className="mx-auto max-w-xl px-3 pb-8">
+    <div className="lg:flex">
+      {/* Feste Menüleiste auf breiten Bildschirmen */}
+      <nav
+        aria-label="Hauptmenü"
+        className="sticky top-0 hidden h-screen w-64 flex-none border-r-2 border-linie bg-flaeche p-4 lg:block"
+      >
+        <div className="mb-4 border-b-2 border-linie pb-3">
+          <div className="text-[17px] font-bold">PV-Planung</div>
+          <div className="text-[13px] text-dezent">Dachdecker Meisterbetrieb Mette</div>
+        </div>
+        {menueKnoepfe}
+        <p className="mt-6 text-[12px] leading-relaxed text-dezent">
+          Alle Daten bleiben auf diesem Gerät. Regelmäßig unter
+          „Datensicherung“ sichern.
+        </p>
+      </nav>
+    <div className="mx-auto w-full min-w-0 max-w-xl px-3 pb-8 lg:max-w-7xl lg:px-8">
       <header className="mb-3 flex items-center gap-3 border-b-4 border-tinte py-3">
         <button
           type="button"
           aria-label="Menü öffnen"
-          className="flex h-12 w-12 flex-none flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-linie bg-flaeche"
+          className="flex h-12 w-12 flex-none flex-col lg:hidden items-center justify-center gap-1.5 rounded-lg border-2 border-linie bg-flaeche"
           onClick={() => setMenueOffen(true)}
         >
           <span className="h-0.5 w-6 bg-tinte" />
@@ -117,7 +160,7 @@ export default function App() {
 
       {menueOffen ? (
         <div
-          className="fixed inset-0 z-40 bg-black/50"
+          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
           onClick={() => setMenueOffen(false)}
         >
           <nav
@@ -131,30 +174,7 @@ export default function App() {
                 Dachdecker Meisterbetrieb Mette
               </div>
             </div>
-            <ul className="flex flex-col gap-2">
-              {MENUE.map((m) => (
-                <li key={m.titel}>
-                  <button
-                    type="button"
-                    className={
-                      "flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-[16px] font-bold " +
-                      (route.name === m.route.name
-                        ? "bg-akzent-hell text-akzent"
-                        : "text-tinte active:bg-grund")
-                    }
-                    onClick={() => {
-                      setMenueOffen(false);
-                      geheZu(m.route);
-                    }}
-                  >
-                    <span aria-hidden className="text-[20px]">
-                      {m.symbol}
-                    </span>
-                    {m.titel}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            {menueKnoepfe}
             <p className="mt-6 text-[12px] leading-relaxed text-dezent">
               Alle Daten bleiben auf diesem Gerät. Regelmäßig unter
               „Datensicherung“ sichern.
@@ -174,6 +194,7 @@ export default function App() {
       ) : (
         <Kalender />
       )}
+    </div>
     </div>
   );
 }

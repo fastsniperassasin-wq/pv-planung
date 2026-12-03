@@ -177,7 +177,7 @@ export default function DachPlaner(props: {
       <svg
         ref={svgRef}
         viewBox={`-0.1 -0.1 ${breite + 0.2} ${hoehe + 0.2}`}
-        className="w-full rounded-lg"
+        className="w-full rounded-lg lg:max-h-[70vh]"
         style={{ touchAction: "none", background: "#c7542f" }}
         role="img"
         aria-label={`Dachfläche ${d.name}: ${aktiveModule(d)} Module eingeplant`}

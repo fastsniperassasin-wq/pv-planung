@@ -59,7 +59,9 @@ export default function ProjektPage(props: { id: string }) {
   const plan = stringPlan(p);
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
+      {/* Linke Spalte (Laptop): Übersicht, Projektdaten, Statik */}
+      <div className="flex flex-col gap-5 lg:col-span-5 xl:col-span-4">
       {/* ---------- Anlagen-Übersicht ---------- */}
       <div className="flex items-center justify-between rounded-xl border-2 border-tinte bg-flaeche p-3">
         <div>
@@ -180,6 +182,10 @@ export default function ProjektPage(props: { id: string }) {
         }
       />
 
+      </div>
+
+      {/* Rechte Spalte (Laptop): Dachflächen, Strings, Material */}
+      <div className="flex flex-col gap-5 lg:col-span-7 xl:col-span-8">
       {/* ---------- Dachflächenplaner ---------- */}
       <section className="flex flex-col gap-3">
         <h2 className="text-[16px] font-bold uppercase tracking-wide text-dezent">
@@ -536,6 +542,7 @@ export default function ProjektPage(props: { id: string }) {
         </GrosserKnopf>
       </section>
 
+      <div className="flex flex-col gap-5 xl:grid xl:grid-cols-2 xl:items-start xl:gap-6">
       {/* ---------- String-Planung ---------- */}
       <StringPlanung
         p={p}
@@ -554,6 +561,8 @@ export default function ProjektPage(props: { id: string }) {
         }
         aufUebernehmen={(material) => setze((x) => ({ ...x, material }))}
       />
+
+      </div>
 
       {/* ---------- Material-Checkliste ---------- */}
       <section className="flex flex-col gap-2">
@@ -683,6 +692,7 @@ export default function ProjektPage(props: { id: string }) {
       >
         Projekt löschen
       </GrosserKnopf>
+      </div>
     </div>
   );
 }
